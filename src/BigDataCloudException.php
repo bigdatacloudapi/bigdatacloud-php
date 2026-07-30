@@ -15,6 +15,12 @@ class BigDataCloudException extends RuntimeException
         string $message,
         public readonly int $statusCode = 0,
         public readonly string $responseBody = '',
+        /**
+         * The API's own "description" field, when present.
+         * BigDataCloud REST errors are shaped {"status":403,"description":"..."} —
+         * e.g. "access denied or your quota limit has been exceeded".
+         */
+        public readonly ?string $apiDescription = null,
     ) {
         parent::__construct($message);
     }
