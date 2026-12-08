@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace BigDataCloud\Models;
 
 /**
- * Network registration nested on an IP geolocation response.
+ * Network registration nested on an IP geolocation response. totalAddresses is a decimal string.
  *
  * Generated from endpoints.json (ip-geolocation.network, ip-geolocation-full.network, ip-geolocation-with-confidence.network). Regenerate with scripts/gen_php_models.py.
  */
@@ -22,7 +22,7 @@ class Network extends JsonModel
         public readonly ?string $bgpPrefix = null,
         public readonly ?string $bgpPrefixNetworkAddress = null,
         public readonly ?string $bgpPrefixLastAddress = null,
-        public readonly ?int $totalAddresses = null,
+        public readonly ?string $totalAddresses = null,
         /** @var list<AsnInfo>|null */
         public readonly ?array $carriers = null,
         /** @var list<AsnSummary>|null */
@@ -62,7 +62,7 @@ class Network extends JsonModel
             bgpPrefix: self::asString($known['bgpPrefix']),
             bgpPrefixNetworkAddress: self::asString($known['bgpPrefixNetworkAddress']),
             bgpPrefixLastAddress: self::asString($known['bgpPrefixLastAddress']),
-            totalAddresses: self::asInt($known['totalAddresses']),
+            totalAddresses: self::asDecimal($known['totalAddresses']),
             carriers: self::decodeList($known['carriers'], AsnInfo::fromArray(...)),
             viaCarriers: self::decodeList($known['viaCarriers'], AsnSummary::fromArray(...)),
             raw: $data,

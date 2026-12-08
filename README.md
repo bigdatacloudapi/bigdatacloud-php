@@ -163,11 +163,11 @@ php samples/reverse_geocoding.php
 | Kind | When |
 |---|---|
 | `Configuration` | Missing API key, or an argument rejected before the request |
-| `InvalidKey` | HTTP 403 and the description indicates a missing, invalid, or unauthorised key |
-| `QuotaExceeded` | HTTP 403 and the description indicates the quota or limit was exceeded |
-| `AccessDenied` | HTTP 403 when the description matches neither of those |
+| `QuotaExceeded` | HTTP 403 whose description contains both "monthly" and "reached" |
+| `InvalidKey` | HTTP 403 with "access denied or your quota limit has been exceeded" |
+| `AccessDenied` | Any other HTTP 403 |
 | `NotFound` | HTTP 404 |
-| `InvalidRequest` | HTTP 400 and 405, including an invalid IP address |
+| `InvalidRequest` | HTTP 400, 401, and 405, including an invalid IP address |
 | `Server` | HTTP 5xx after retries |
 | `Network` | Connection failure or timeout |
 
@@ -181,11 +181,11 @@ try {
 }
 ```
 
-`$e->endpoint` is the path, `$e->responseBody` is the raw body, and the key is never included.
+`$e->endpoint` is the path, `$e->responseBody` is the raw body, and the key is never included. `$e->getCode()` is the HTTP status, the same number as `$e->statusCode`, or 0 when there was no HTTP response.
 
 ## Raw and extra fields
 
-Every model keeps the JSON object it was decoded from. Properties you read are nullable: a missing boolean is `null`, not `false`, and a missing number is `null`, not `0`. Keys the model does not know stay on `extra`, including inside nested objects.
+Every model keeps the JSON object it was decoded from. Properties you read are nullable: a missing boolean is `null`, not `false`, and a missing number is `null`, not `0`. `totalAddresses`, and `totalAnnounced` and `size` on a CIDR network, are decimal strings, so an IPv6 count above 64 bits stays exact. Keys the model does not know stay on `extra`, including inside nested objects.
 
 ```php
 $client = BigDataCloudClient::fromEnvironment();
@@ -208,7 +208,7 @@ The local release check is `composer validate --strict`. Packagist publishes fro
 composer validate --strict
 composer install
 vendor/bin/phpunit
-python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md
+python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs samples --docs tests
 ```
 
 Live tests are skipped unless `BIGDATACLOUD_API_KEY` is set. Regenerate response models, after an `endpoints.json` update, with `python3 scripts/gen_php_models.py`.

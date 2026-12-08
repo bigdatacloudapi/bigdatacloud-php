@@ -23,6 +23,11 @@ This project follows [Semantic Versioning](https://semver.org/). Packagist reads
 ### Changed
 
 - The API key is sent in the `x-bdc-key` header. It is read from `BIGDATACLOUD_API_KEY` by `fromEnvironment()`.
+- `totalAddresses`, and `totalAnnounced` and `size` on a CIDR network, are decimal strings. A count above 64 bits stays exact instead of becoming 0.
+- HTTP 403 is `QuotaExceeded` only when the description contains both "monthly" and "reached". The generic "access denied or your quota limit has been exceeded" sentence is `InvalidKey`. Every other 403 is `AccessDenied`.
+- HTTP 401 is `InvalidRequest`. This API does not send 401.
+- `BigDataCloudException::getCode()` is the HTTP status, the same number as `statusCode`.
+- The cURL transport keeps one handle and reuses the connection.
 - User-Agent is `bigdatacloud-php/<version> (PHP <runtime>)`, and the version is `BigDataCloudClient::VERSION`.
 - Optional parameters are omitted unless the caller sets them. The server applies its defaults (for example `localityLanguage=en`).
 - `getReceivingFrom` and `getTransitTo` send `batchSize` 10 and `offset` 0 when the caller does not choose another value. The previous default batch size was 25.

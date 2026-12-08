@@ -9,6 +9,9 @@ use RuntimeException;
 /**
  * Every failure raised by the client. Catch this and read {@see $kind}.
  *
+ * {@see getCode()} is the HTTP status, the same number as {@see $statusCode}.
+ * It is 0 when the failure happened before an HTTP response.
+ *
  * The API key is never included in the message, the description, or the body.
  */
 class BigDataCloudException extends RuntimeException
@@ -21,7 +24,7 @@ class BigDataCloudException extends RuntimeException
         public readonly ?string $apiDescription = null,
         public readonly string $endpoint = '',
     ) {
-        parent::__construct($message);
+        parent::__construct($message, $statusCode);
     }
 
     public static function http(int $status, string $body, string $endpoint, string $apiKey): self
@@ -64,8 +67,8 @@ class BigDataCloudException extends RuntimeException
     }
 
     /**
-     * Quota is checked before the key. A description that mentions both a quota
-     * and "access denied" is the quota case; the docs use one status for both.
+     * HTTP 401 is not a response this API sends. A 401, 405, or 406 that appears
+     * only inside the body's status field is still an HTTP 400 at the wire.
      */
     public static function kindForStatus(int $status, ?string $description): ErrorKind
     {
@@ -75,9 +78,6 @@ class BigDataCloudException extends RuntimeException
         if ($status === 404) {
             return ErrorKind::NotFound;
         }
-        if ($status === 401) {
-            return ErrorKind::AccessDenied;
-        }
         if ($status >= 400 && $status < 500) {
             return ErrorKind::InvalidRequest;
         }
@@ -85,13 +85,19 @@ class BigDataCloudException extends RuntimeException
         return ErrorKind::Server;
     }
 
+    /**
+     * A used-up monthly allowance says both "monthly" and "reached".
+     * A missing, invalid, blacklisted, or not-entitled key uses the generic
+     * "access denied or your quota limit has been exceeded" sentence.
+     * The word "quota" on its own is not enough.
+     */
     public static function kindFor403(?string $description): ErrorKind
     {
         $text = strtolower($description ?? '');
-        if (preg_match('/quota|limit|exceed/', $text) === 1) {
+        if (str_contains($text, 'monthly') && str_contains($text, 'reached')) {
             return ErrorKind::QuotaExceeded;
         }
-        if (preg_match('/key|unauthori|access denied/', $text) === 1) {
+        if (str_contains($text, 'access denied or your quota limit has been exceeded')) {
             return ErrorKind::InvalidKey;
         }
 

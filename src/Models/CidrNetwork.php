@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace BigDataCloud\Models;
 
 /**
- * One node in a network-by-cidr tree.
+ * One node in a network-by-cidr tree. totalAddresses, totalAnnounced, and size are decimal strings.
  *
  * Generated from endpoints.json (network-by-cidr.networks[]). Regenerate with scripts/gen_php_models.py.
  */
@@ -15,8 +15,8 @@ class CidrNetwork extends JsonModel
         public readonly ?string $cidr = null,
         public readonly ?string $type = null,
         public readonly ?int $deepCount = null,
-        public readonly ?int $totalAnnounced = null,
-        public readonly ?int $size = null,
+        public readonly ?string $totalAnnounced = null,
+        public readonly ?string $size = null,
         public readonly ?int $bogonsCount = null,
         /** @var list<mixed>|null Opaque list kept as decoded JSON. */
         public readonly ?array $subnets = null,
@@ -30,7 +30,7 @@ class CidrNetwork extends JsonModel
         public readonly ?string $bgpPrefix = null,
         public readonly ?string $bgpPrefixNetworkAddress = null,
         public readonly ?string $bgpPrefixLastAddress = null,
-        public readonly ?int $totalAddresses = null,
+        public readonly ?string $totalAddresses = null,
         /** @var list<AsnInfo>|null */
         public readonly ?array $carriers = null,
         /** @var list<AsnSummary>|null */
@@ -72,8 +72,8 @@ class CidrNetwork extends JsonModel
             cidr: self::asString($known['cidr']),
             type: self::asString($known['type']),
             deepCount: self::asInt($known['deepCount']),
-            totalAnnounced: self::asInt($known['totalAnnounced']),
-            size: self::asInt($known['size']),
+            totalAnnounced: self::asDecimal($known['totalAnnounced']),
+            size: self::asDecimal($known['size']),
             bogonsCount: self::asInt($known['bogonsCount']),
             subnets: self::listArray($known['subnets']),
             registry: self::asString($known['registry']),
@@ -86,7 +86,7 @@ class CidrNetwork extends JsonModel
             bgpPrefix: self::asString($known['bgpPrefix']),
             bgpPrefixNetworkAddress: self::asString($known['bgpPrefixNetworkAddress']),
             bgpPrefixLastAddress: self::asString($known['bgpPrefixLastAddress']),
-            totalAddresses: self::asInt($known['totalAddresses']),
+            totalAddresses: self::asDecimal($known['totalAddresses']),
             carriers: self::decodeList($known['carriers'], AsnInfo::fromArray(...)),
             viaCarriers: self::decodeList($known['viaCarriers'], AsnSummary::fromArray(...)),
             totalSubnets: self::asInt($known['totalSubnets']),

@@ -235,6 +235,9 @@ final class EndpointsTest extends TestCase
 
             return;
         }
+        if (is_int($expected) && is_string($actual) && $actual === (string) $expected) {
+            return;
+        }
         self::assertSame($expected, $actual, $path);
     }
 }

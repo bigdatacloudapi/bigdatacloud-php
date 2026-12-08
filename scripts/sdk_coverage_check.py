@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BigDataCloud SDK coverage check (copy into every SDK repo as scripts/sdk_coverage_check.py).
 
-Usage:  python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src [--src lib ...] [--docs README.md --docs examples]
+Usage:  python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src [--src lib ...] [--docs README.md --docs samples --docs tests]
         [--passthrough]   (for thin wrappers such as the MCP server: skip the response-field check)
 Exit code 0 = pass, 1 = failures. Python 3.8+, standard library only. Language-agnostic text matching, so it is a floor, not a proof:
 it catches a missing endpoint, a missing/misnamed query parameter, a missing documented response field, a banned endpoint/field,
@@ -13,6 +13,14 @@ TESTY=re.compile(r'(^|/)(tests?|spec|__tests__|testdata|fixtures)(/|$)|(_test\.g
 EXT={'.ts','.js','.mjs','.cjs','.py','.php','.cs','.java','.kt','.go','.rb','.rs','.swift','.dart'}
 BANNED_FIELDS=['isKnownAsDatacenter','isKnownAsBot','isBlacklistedAaTools']
 BANNED_IPS=['8.8.8.8','1.1.1.1','144.6.31.215']
+PATH_LIT=re.compile(r'/(?:data|graphql)/([A-Za-z0-9][A-Za-z0-9._-]*)')
+def public_slugs(M):
+    slugs=set()
+    for e in M.get('restEndpoints',[]):
+        if e.get('id'): slugs.add(e['id'])
+        path=(e.get('path') or '').rstrip('/')
+        if path: slugs.add(path.split('/')[-1])
+    return slugs
 def walk(paths, exts=None, include_tests=False):
     for p in paths:
         if os.path.isfile(p): yield p; continue
@@ -37,7 +45,7 @@ def flat(fields,prefix=''):
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('--manifest',required=True); ap.add_argument('--src',action='append',required=True)
     ap.add_argument('--docs',action='append',default=[]); ap.add_argument('--passthrough',action='store_true')
-    a=ap.parse_args(); M=json.load(open(a.manifest)); fails=[]; warns=[]
+    a=ap.parse_args(); M=json.load(open(a.manifest)); fails=[]; warns=[]; slugs=public_slugs(M)
     src=read(a.src,exts=EXT); blob='\n'.join(t for _,t in src); nblob=norm(blob)
     if not src: print('No source files found under',a.src); return 1
     for e in M['restEndpoints']:
@@ -69,6 +77,10 @@ def main():
                 if re.search(r'(?<![\d.])'+re.escape(ip)+r'(?![\d])',t): fails.append(f"banned example IP {ip} in {fp}")
             if re.search(r'[?&]key=',t) and fp.lower().endswith(('.md','.txt')): fails.append(f"query-string key shown in docs: {fp}")
             if '/data/countries' in t: fails.append(f"/data/countries referenced in {fp}")
+            for match in PATH_LIT.finditer(t):
+                slug=match.group(1)
+                if slug not in slugs:
+                    fails.append(f"non-public endpoint path {match.group(0)} in {fp}")
     fails=list(dict.fromkeys(fails))
     for w in warns: print('WARN:',w)
     for f in fails: print('FAIL:',f)

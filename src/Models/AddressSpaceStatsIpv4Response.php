@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace BigDataCloud\Models;
 
 /**
- * Response for address-space-stats-ipv4.
+ * Response for address-space-stats-ipv4. totalAddresses is a decimal string.
  *
  * Generated from endpoints.json (ROOT:address-space-stats-ipv4). Regenerate with scripts/gen_php_models.py.
  */
 class AddressSpaceStatsIpv4Response extends JsonModel
 {
     public function __construct(
-        public readonly ?int $totalAddresses = null,
+        public readonly ?string $totalAddresses = null,
         public readonly ?int $totalAnnounced = null,
         public readonly ?int $totalBogon = null,
         /** @var list<AddressSpaceDistribution>|null */
@@ -39,7 +39,7 @@ class AddressSpaceStatsIpv4Response extends JsonModel
         ]);
 
         return new static(
-            totalAddresses: self::asInt($known['totalAddresses']),
+            totalAddresses: self::asDecimal($known['totalAddresses']),
             totalAnnounced: self::asInt($known['totalAnnounced']),
             totalBogon: self::asInt($known['totalBogon']),
             distribution: self::decodeList($known['distribution'], AddressSpaceDistribution::fromArray(...)),

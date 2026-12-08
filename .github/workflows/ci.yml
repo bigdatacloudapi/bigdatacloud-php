@@ -20,7 +20,7 @@ jobs:
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -37,14 +37,14 @@ jobs:
       - name: Test
         run: vendor/bin/phpunit
       - name: Coverage check
-        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md
+        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs samples --docs tests
 
   live:
     name: Live API
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:

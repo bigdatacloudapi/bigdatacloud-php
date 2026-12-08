@@ -29,7 +29,7 @@
     },
     "scripts": {
         "test": "phpunit",
-        "coverage-check": "python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md"
+        "coverage-check": "python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs samples --docs tests"
     },
     "config": {
         "platform": {

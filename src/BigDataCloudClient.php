@@ -17,6 +17,11 @@ use BigDataCloud\Api\VerificationApi;
  */
 class BigDataCloudClient
 {
+    /**
+     * Runtime version. It must match the release tag without the leading v
+     * (tag v2.0.0, this constant 2.0.0). The release workflow checks that
+     * before it publishes.
+     */
     public const VERSION = '2.0.0';
 
     /** Example IP. Pending approval; keep this as the single code constant. */

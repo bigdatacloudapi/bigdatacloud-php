@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace BigDataCloud\Models;
 
 /**
- * Response for network-by-ip.
+ * Response for network-by-ip. totalAddresses is a decimal string.
  *
  * Generated from endpoints.json (ROOT:network-by-ip). Regenerate with scripts/gen_php_models.py.
  */
@@ -23,7 +23,7 @@ class NetworkByIpResponse extends JsonModel
         public readonly ?string $bgpPrefix = null,
         public readonly ?string $bgpPrefixNetworkAddress = null,
         public readonly ?string $bgpPrefixLastAddress = null,
-        public readonly ?int $totalAddresses = null,
+        public readonly ?string $totalAddresses = null,
         /** @var list<AsnInfo>|null */
         public readonly ?array $carriers = null,
         /** @var list<AsnSummary>|null */
@@ -65,7 +65,7 @@ class NetworkByIpResponse extends JsonModel
             bgpPrefix: self::asString($known['bgpPrefix']),
             bgpPrefixNetworkAddress: self::asString($known['bgpPrefixNetworkAddress']),
             bgpPrefixLastAddress: self::asString($known['bgpPrefixLastAddress']),
-            totalAddresses: self::asInt($known['totalAddresses']),
+            totalAddresses: self::asDecimal($known['totalAddresses']),
             carriers: self::decodeList($known['carriers'], AsnInfo::fromArray(...)),
             viaCarriers: self::decodeList($known['viaCarriers'], AsnSummary::fromArray(...)),
             raw: $data,

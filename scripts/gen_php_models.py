@@ -80,14 +80,14 @@ DOCS = {
     'IpGeolocationResponse': 'Response for ip-geolocation.',
     'IpGeolocationFullResponse': 'Response for ip-geolocation-full, including confidence area and hazard report.',
     'IpGeolocationWithConfidenceAreaResponse': 'Response for ip-geolocation-with-confidence.',
-    'NetworkByIpResponse': 'Response for network-by-ip.',
+    'NetworkByIpResponse': 'Response for network-by-ip. totalAddresses is a decimal string.',
     'UserAgentResponse': 'Response for user-agent-info.',
     'AsnInfoFullResponse': 'Response for asn-info-full.',
     'AsnReceivingFromResponse': 'One page of asn-info-receiving-from.',
     'AsnTransitToResponse': 'One page of asn-info-transit-to.',
     'AsnRankListResponse': 'One page of asn-rank-list.',
     'PrefixesListResponse': 'One page of prefixes-list.',
-    'AddressSpaceStatsIpv4Response': 'Response for address-space-stats-ipv4.',
+    'AddressSpaceStatsIpv4Response': 'Response for address-space-stats-ipv4. totalAddresses is a decimal string.',
     'NetworkByCidrResponse': 'Response for network-by-cidr.',
     'TorExitNodesResponse': 'One page of tor-exit-nodes-list.',
     'EmailVerificationResponse': 'Response for email-verify.',
@@ -101,14 +101,14 @@ DOCS = {
     'LocalityArea': 'One administrative or informative locality level.',
     'LocalityInfo': 'Administrative and informative locality levels.',
     'Location': 'Location nested on an IP geolocation response.',
-    'Network': 'Network registration nested on an IP geolocation response.',
-    'NetworkDetail': 'Network registration inside network-by-cidr, including subnet rows.',
+    'Network': 'Network registration nested on an IP geolocation response. totalAddresses is a decimal string.',
+    'NetworkDetail': 'Network registration inside network-by-cidr, including subnet rows. totalAddresses is a decimal string.',
     'BgpPrefix': 'One announced prefix.',
     'Subnet': 'One subnet row inside a CIDR network.',
-    'CidrNetwork': 'One node in a network-by-cidr tree.',
+    'CidrNetwork': 'One node in a network-by-cidr tree. totalAddresses, totalAnnounced, and size are decimal strings.',
     'TorExitNode': 'One Tor exit node.',
-    'AddressSpaceDistribution': 'One row of the IPv4 address-space distribution.',
-    'AddressSpaceRir': 'One regional registry inside an address-space distribution row.',
+    'AddressSpaceDistribution': 'One row of the IPv4 address-space distribution. totalAddresses is a decimal string.',
+    'AddressSpaceRir': 'One regional registry inside an address-space distribution row. totalAddresses is a decimal string.',
 }
 
 
@@ -252,7 +252,7 @@ def write_class(cls, fields, class_of, paths):
         name = field['name']
         kind = base_type(field['type'])
         keys.append(name)
-        expr, php_type, doc = expression(field, kind, class_of)
+        expr, php_type, doc = expression(field, kind, class_of, decimal_count(cls, name))
         if doc:
             props.append('        /** @var %s */\n        public readonly %s $%s = null,' % (doc, php_type, name))
         else:
@@ -306,9 +306,18 @@ class %s extends JsonModel
     return path
 
 
-def expression(field, kind, class_of):
+def decimal_count(cls, name):
+    """Counts that can exceed 64 bits on IPv6. totalAddresses is one everywhere it appears."""
+    if name == 'totalAddresses':
+        return True
+    return cls == 'CidrNetwork' and name in ('totalAnnounced', 'size')
+
+
+def expression(field, kind, class_of, decimal=False):
     name = field['name']
     access = "$known[%s]" % php_string(name)
+    if decimal:
+        return 'self::asDecimal(%s)' % access, '?string', None
     if kind == 'string':
         return 'self::asString(%s)' % access, '?string', None
     if kind == 'integer':

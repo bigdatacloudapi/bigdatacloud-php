@@ -42,7 +42,36 @@ abstract class JsonModel
             return $value;
         }
         if (is_float($value) && is_finite($value) && floor($value) === $value) {
-            return (int) $value;
+            $asInt = (int) $value;
+            // A value above PHP_INT_MAX casts to 0. Keep that as missing rather than a false zero.
+            if ((float) $asInt === $value) {
+                return $asInt;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * An integer count as a decimal string, including values above PHP_INT_MAX.
+     *
+     * Decode the response with JSON_BIGINT_AS_STRING. A present value is never
+     * replaced with "0": a float that does not survive a round trip stays null,
+     * and the original digits remain on raw when the JSON decoder kept them.
+     */
+    final protected static function asDecimal(mixed $value): ?string
+    {
+        if (is_int($value)) {
+            return (string) $value;
+        }
+        if (is_string($value) && preg_match('/^-?(?:0|[1-9]\d*)$/', $value) === 1) {
+            return $value;
+        }
+        if (is_float($value) && is_finite($value) && floor($value) === $value) {
+            $asInt = (int) $value;
+            if ((float) $asInt === $value) {
+                return (string) $asInt;
+            }
         }
 
         return null;

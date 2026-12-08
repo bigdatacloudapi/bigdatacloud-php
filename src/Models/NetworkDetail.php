@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace BigDataCloud\Models;
 
 /**
- * Network registration inside network-by-cidr, including subnet rows.
+ * Network registration inside network-by-cidr, including subnet rows. totalAddresses is a decimal string.
  *
  * Generated from endpoints.json (network-by-cidr.network). Regenerate with scripts/gen_php_models.py.
  */
@@ -22,7 +22,7 @@ class NetworkDetail extends JsonModel
         public readonly ?string $bgpPrefix = null,
         public readonly ?string $bgpPrefixNetworkAddress = null,
         public readonly ?string $bgpPrefixLastAddress = null,
-        public readonly ?int $totalAddresses = null,
+        public readonly ?string $totalAddresses = null,
         /** @var list<AsnInfo>|null */
         public readonly ?array $carriers = null,
         /** @var list<AsnSummary>|null */
@@ -67,7 +67,7 @@ class NetworkDetail extends JsonModel
             bgpPrefix: self::asString($known['bgpPrefix']),
             bgpPrefixNetworkAddress: self::asString($known['bgpPrefixNetworkAddress']),
             bgpPrefixLastAddress: self::asString($known['bgpPrefixLastAddress']),
-            totalAddresses: self::asInt($known['totalAddresses']),
+            totalAddresses: self::asDecimal($known['totalAddresses']),
             carriers: self::decodeList($known['carriers'], AsnInfo::fromArray(...)),
             viaCarriers: self::decodeList($known['viaCarriers'], AsnSummary::fromArray(...)),
             totalSubnets: self::asInt($known['totalSubnets']),

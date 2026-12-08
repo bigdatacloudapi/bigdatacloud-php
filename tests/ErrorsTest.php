@@ -12,37 +12,53 @@ use PHPUnit\Framework\TestCase;
 
 final class ErrorsTest extends TestCase
 {
-    public function test403InvalidKey(): void
+    public function test403MonthlyLimitReachedIsQuota(): void
     {
-        $error = $this->failWith(403, 'the api key is invalid');
-        self::assertSame(ErrorKind::InvalidKey, $error->kind);
-        self::assertSame(403, $error->statusCode);
-        self::assertSame('/data/ip-geolocation', $error->endpoint);
-        self::assertSame('the api key is invalid', $error->apiDescription);
-    }
-
-    public function test403Quota(): void
-    {
-        $error = $this->failWith(403, 'monthly quota exceeded');
+        $error = $this->failWith(403, 'The maximum allowed amount of Monthly API requests has been Reached');
         self::assertSame(ErrorKind::QuotaExceeded, $error->kind);
+        self::assertSame(403, $error->statusCode);
+        self::assertSame(403, $error->getCode());
+        self::assertSame('/data/ip-geolocation', $error->endpoint);
     }
 
-    public function test403CombinedDocsSentenceIsQuota(): void
+    public function test403GenericSentenceIsInvalidKey(): void
     {
         $error = $this->failWith(403, 'access denied or your quota limit has been exceeded');
-        self::assertSame(ErrorKind::QuotaExceeded, $error->kind);
+        self::assertSame(ErrorKind::InvalidKey, $error->kind);
+        self::assertSame(403, $error->getCode());
+        self::assertSame('access denied or your quota limit has been exceeded', $error->apiDescription);
     }
 
-    public function test403AccessDeniedAloneIsInvalidKey(): void
+    public function test403QuotaWordAloneIsAccessDenied(): void
+    {
+        $error = $this->failWith(403, 'monthly quota exceeded');
+        self::assertSame(ErrorKind::AccessDenied, $error->kind);
+    }
+
+    public function test403KeyPhraseIsAccessDenied(): void
+    {
+        $error = $this->failWith(403, 'the api key is invalid');
+        self::assertSame(ErrorKind::AccessDenied, $error->kind);
+    }
+
+    public function test403AccessDeniedAlone(): void
     {
         $error = $this->failWith(403, 'Access Denied');
-        self::assertSame(ErrorKind::InvalidKey, $error->kind);
+        self::assertSame(ErrorKind::AccessDenied, $error->kind);
     }
 
     public function test403UnrecognisedDescriptionIsAccessDenied(): void
     {
         $error = $this->failWith(403, 'nope');
         self::assertSame(ErrorKind::AccessDenied, $error->kind);
+    }
+
+    public function test401IsInvalidRequest(): void
+    {
+        $error = $this->failWith(401, 'no such status');
+        self::assertSame(ErrorKind::InvalidRequest, $error->kind);
+        self::assertSame(401, $error->statusCode);
+        self::assertSame(401, $error->getCode());
     }
 
     public function test404And400And405(): void
@@ -67,7 +83,8 @@ final class ErrorsTest extends TestCase
             $client->ipGeolocation->get();
             self::fail('expected an error');
         } catch (BigDataCloudException $e) {
-            self::assertSame(ErrorKind::InvalidKey, $e->kind);
+            self::assertSame(ErrorKind::AccessDenied, $e->kind);
+            self::assertSame(403, $e->getCode());
             self::assertStringNotContainsString($secret, $e->getMessage());
             self::assertStringNotContainsString($secret, $e->responseBody);
             self::assertStringNotContainsString($secret, (string) $e->apiDescription);

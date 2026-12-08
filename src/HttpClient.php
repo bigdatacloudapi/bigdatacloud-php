@@ -78,7 +78,7 @@ class HttpClient
             }
 
             try {
-                $decoded = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR);
+                $decoded = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
             } catch (\JsonException) {
                 throw new BigDataCloudException(
                     "Server: Could not decode the response from '$path'.",

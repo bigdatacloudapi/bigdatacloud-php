@@ -19,7 +19,7 @@ jobs:
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -36,7 +36,18 @@ jobs:
       - name: Test
         run: vendor/bin/phpunit
       - name: Coverage check
-        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md
+        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs samples --docs tests
+      - name: Version matches the tag
+        run: |
+          export RELEASE_TAG="${GITHUB_REF_NAME#v}"
+          php -r 'require "vendor/autoload.php";
+            $expected = getenv("RELEASE_TAG");
+            $actual = BigDataCloud\BigDataCloudClient::VERSION;
+            if ($actual !== $expected) {
+              fwrite(STDERR, "VERSION {$actual} does not match tag v{$expected}\n");
+              exit(1);
+            }
+          '
 
   publish:
     name: Publish to Packagist
@@ -44,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:

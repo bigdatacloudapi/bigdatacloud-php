@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace BigDataCloud;
 
 /**
- * cURL transport. Redirects are not followed, so the API key header stays on the original host.
+ * cURL transport. One handle is kept for the life of this instance so later
+ * requests reuse the connection and the TLS session. Redirects are not followed,
+ * so the API key header stays on the original host.
  */
 final class CurlTransport implements Transport
 {
+    private ?\CurlHandle $handle = null;
+
     public function request(string $method, string $url, array $headers, int $timeoutSeconds): TransportResponse
     {
-        $handle = curl_init();
-        if ($handle === false) {
+        $handle = $this->handle();
+        if ($handle === null) {
             return TransportResponse::network('Could not start the request.');
         }
 
@@ -34,18 +38,40 @@ final class CurlTransport implements Transport
             CURLOPT_USERAGENT => $userAgent,
             CURLOPT_ENCODING => '',
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_FORBID_REUSE => false,
+            CURLOPT_FRESH_CONNECT => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         ]);
 
         $body = curl_exec($handle);
         $status = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
         $error = curl_error($handle);
-        unset($handle);
 
         if ($body === false || $status === 0) {
             return TransportResponse::network($error !== '' ? $error : 'The request failed.');
         }
 
         return new TransportResponse($status, (string) $body);
+    }
+
+    public function __destruct()
+    {
+        if ($this->handle !== null) {
+            curl_close($this->handle);
+            $this->handle = null;
+        }
+    }
+
+    private function handle(): ?\CurlHandle
+    {
+        if ($this->handle === null) {
+            $handle = curl_init();
+            if ($handle === false) {
+                return null;
+            }
+            $this->handle = $handle;
+        }
+
+        return $this->handle;
     }
 }
