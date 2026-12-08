@@ -5,110 +5,178 @@ declare(strict_types=1);
 namespace BigDataCloud;
 
 /**
- * Lightweight cURL-based HTTP client.
- * Thread-safe — each request creates its own cURL handle.
+ * GET client for https://api-bdc.net. The API key is sent in the x-bdc-key header.
  */
 class HttpClient
 {
-    private const DEFAULT_TIMEOUT = 30;
+    public const DEFAULT_BASE_URL = 'https://api-bdc.net';
+    public const DEFAULT_TIMEOUT_SECONDS = 30;
+    public const DEFAULT_MAX_RETRIES = 2;
+
+    private readonly Transport $transport;
+    private readonly \Closure $sleeper;
 
     /**
-     * SDK version. Bump alongside the git tag when releasing.
+     * @param callable(int): void|null $sleeper Receives a delay in microseconds. Tests pass a no-op.
      */
-    public const VERSION = '1.0.1';
+    public function __construct(
+        private readonly string $apiKey,
+        private readonly string $baseUrl = self::DEFAULT_BASE_URL,
+        private readonly int $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS,
+        private readonly int $maxRetries = self::DEFAULT_MAX_RETRIES,
+        ?Transport $transport = null,
+        ?callable $sleeper = null,
+    ) {
+        $this->transport = $transport ?? new CurlTransport();
+        $this->sleeper = $sleeper !== null
+            ? \Closure::fromCallable($sleeper)
+            : static function (int $microseconds): void {
+                usleep($microseconds);
+            };
+    }
 
-    /**
-     * User-Agent identifying official SDK traffic to BigDataCloud,
-     * e.g. "bigdatacloud-php/1.0.1 (PHP 8.3.0)".
-     */
     public static function userAgent(): string
     {
-        return 'bigdatacloud-php/' . self::VERSION . ' (PHP ' . PHP_VERSION . ')';
+        return 'bigdatacloud-php/' . BigDataCloudClient::VERSION . ' (PHP ' . PHP_VERSION . ')';
     }
 
     /**
-     * Extract the API's own "description" field from an error payload.
-     * BigDataCloud REST errors are shaped: {"status":403,"description":"..."}
+     * @param array<string, string|int|float|bool> $params
+     * @return array<string, mixed>|list<mixed>
      */
-    private static function describeError(string $body): ?string
+    public function get(string $path, array $params = []): array
     {
-        if ($body === '') {
-            return null;
+        $path = $this->normalisePath($path);
+        $url = $this->buildUrl($path, $params);
+        $headers = $this->headerLines();
+        $attempt = 0;
+
+        while (true) {
+            $response = $this->transport->request('GET', $url, $headers, $this->timeoutSeconds);
+            $retryable = $response->networkError !== null
+                || $response->status === 0
+                || in_array($response->status, [500, 502, 503, 504], true);
+
+            if ($retryable) {
+                if ($attempt >= $this->maxRetries) {
+                    if ($response->networkError !== null || $response->status === 0) {
+                        throw BigDataCloudException::network(
+                            $path,
+                            $response->networkError ?? 'The request failed.',
+                            $this->apiKey,
+                        );
+                    }
+                    throw BigDataCloudException::http($response->status, $response->body, $path, $this->apiKey);
+                }
+                $this->backoff($attempt);
+                $attempt++;
+                continue;
+            }
+
+            if ($response->status < 200 || $response->status >= 300) {
+                throw BigDataCloudException::http($response->status, $response->body, $path, $this->apiKey);
+            }
+
+            try {
+                $decoded = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                throw new BigDataCloudException(
+                    "Server: Could not decode the response from '$path'.",
+                    ErrorKind::Server,
+                    $response->status,
+                    BigDataCloudException::redact($response->body, $this->apiKey) ?? '',
+                    null,
+                    $path,
+                );
+            }
+
+            if (!is_array($decoded)) {
+                throw new BigDataCloudException(
+                    "Server: Unexpected response from '$path'.",
+                    ErrorKind::Server,
+                    $response->status,
+                    BigDataCloudException::redact($response->body, $this->apiKey) ?? '',
+                    null,
+                    $path,
+                );
+            }
+
+            return $decoded;
         }
-        $parsed = json_decode($body, true);
-        if (is_array($parsed)
-            && isset($parsed['description'])
-            && is_string($parsed['description'])
-            && $parsed['description'] !== ''
-        ) {
-            return $parsed['description'];
-        }
-        return null;
     }
 
-    public function __construct(
-        private readonly string $baseUrl,
-        private readonly int $timeout = self::DEFAULT_TIMEOUT,
-    ) {}
+    /**
+     * @return list<string>
+     */
+    private function headerLines(): array
+    {
+        return [
+            'Accept: application/json',
+            'User-Agent: ' . self::userAgent(),
+            'x-bdc-key: ' . $this->apiKey,
+        ];
+    }
 
     /**
-     * Execute a GET request and return the decoded JSON body as an array.
-     *
-     * @throws BigDataCloudException on HTTP error or cURL failure.
+     * @param array<string, string|int|float|bool> $params
      */
-    public function get(string $endpoint, array $params): array
+    private function buildUrl(string $path, array $params): string
     {
-        $url = $this->baseUrl . $endpoint . '?' . http_build_query($params);
-
-        $ch = curl_init();
-        curl_setopt_array($ch, [
-            CURLOPT_URL            => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => $this->timeout,
-            CURLOPT_HTTPHEADER     => ['Accept: application/json'],
-            CURLOPT_USERAGENT      => self::userAgent(),
-            CURLOPT_ENCODING       => '', // accept all supported encodings (gzip, deflate)
-            CURLOPT_FOLLOWLOCATION => true,
-        ]);
-
-        $body = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error = curl_error($ch);
-        unset($ch); // curl_close() deprecated since PHP 8.5; GC handles cleanup
-
-        if ($body === false) {
-            throw new BigDataCloudException("cURL error: $error");
-        }
-
-        if ($httpCode < 200 || $httpCode >= 300) {
-            $description = self::describeError((string) $body);
-            $message = $description !== null
-                ? "BigDataCloud API error $httpCode on '$endpoint': $description"
-                : "BigDataCloud API error $httpCode on '$endpoint'.";
-
-            throw new BigDataCloudException(
-                $message,
-                $httpCode,
-                (string) $body,
-                $description,
+        if (array_key_exists('key', $params)) {
+            throw BigDataCloudException::configuration(
+                'Pass the API key to the client constructor. It is sent as a request header.'
             );
         }
 
-        try {
-            $data = json_decode((string) $body, true, 512, JSON_THROW_ON_ERROR);
-        } catch (\JsonException $e) {
-            throw new BigDataCloudException(
-                "Could not decode the response from '$endpoint'. " .
-                'The API returned a payload that was not valid JSON.',
-                $httpCode,
-                (string) $body,
-            );
+        $parts = [];
+        foreach ($params as $name => $value) {
+            $parts[] = rawurlencode((string) $name) . '=' . rawurlencode(self::encodeValue($value));
+        }
+        $query = implode('&', $parts);
+
+        return $this->baseUrl . $path . ($query === '' ? '' : '?' . $query);
+    }
+
+    public static function encodeValue(string|int|float|bool $value): string
+    {
+        if (is_bool($value)) {
+            return $value ? 'true' : 'false';
+        }
+        if (is_int($value)) {
+            return (string) $value;
+        }
+        if (is_float($value)) {
+            if (!is_finite($value)) {
+                throw BigDataCloudException::configuration('A numeric parameter is not finite.');
+            }
+            $encoded = rtrim(rtrim(sprintf('%.8F', $value), '0'), '.');
+            if ($encoded === '' || $encoded === '-') {
+                return '0';
+            }
+
+            return $encoded;
         }
 
-        if (!is_array($data)) {
-            throw new BigDataCloudException("Unexpected response format from '$endpoint'.");
+        return $value;
+    }
+
+    private function normalisePath(string $path): string
+    {
+        $path = '/' . ltrim($path, '/');
+        if (!str_starts_with($path, '/data/')) {
+            throw BigDataCloudException::configuration('Only paths under /data/ are accepted.');
+        }
+        if (preg_match('#^/data/[A-Za-z0-9][A-Za-z0-9._/-]*$#', $path) !== 1 || str_contains($path, '..')) {
+            throw BigDataCloudException::configuration('The request path is not valid.');
         }
 
-        return $data;
+        return $path;
+    }
+
+    private function backoff(int $attempt): void
+    {
+        $baseMs = min(10_000, 200 * (2 ** $attempt));
+        $jitterMs = random_int(0, 100);
+        ($this->sleeper)(($baseMs + $jitterMs) * 1000);
     }
 }
