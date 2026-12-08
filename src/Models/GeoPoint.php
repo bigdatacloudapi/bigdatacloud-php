@@ -4,19 +4,34 @@ declare(strict_types=1);
 
 namespace BigDataCloud\Models;
 
-/** A latitude/longitude coordinate, used in confidence area polygons. */
-class GeoPoint
+/**
+ * One latitude and longitude pair. Used for confidence-area rings.
+ *
+ * Generated from endpoints.json (ip-geolocation-full.confidenceArea[], ip-geolocation-with-confidence.confidenceArea[], asn-info-full.confidenceArea[]). Regenerate with scripts/gen_php_models.py.
+ */
+class GeoPoint extends JsonModel
 {
     public function __construct(
-        public readonly float $latitude,
-        public readonly float $longitude,
+        public readonly ?float $latitude = null,
+        public readonly ?float $longitude = null,
+        /** @var array<string, mixed> Full JSON object this model was decoded from. */
+        public readonly array $raw = [],
+        /** @var array<string, mixed> Keys this model does not recognise. */
+        public readonly array $extra = [],
     ) {}
 
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data): static
     {
-        return new self(
-            latitude: (float) ($data['latitude'] ?? 0),
-            longitude: (float) ($data['longitude'] ?? 0),
+        [$known, $extra] = self::split($data, [
+            'latitude',
+            'longitude',
+        ]);
+
+        return new static(
+            latitude: self::asFloat($known['latitude']),
+            longitude: self::asFloat($known['longitude']),
+            raw: $data,
+            extra: $extra,
         );
     }
 }
