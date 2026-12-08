@@ -5,139 +5,126 @@ declare(strict_types=1);
 namespace BigDataCloud\Api;
 
 use BigDataCloud\HttpClient;
-use BigDataCloud\Models\{
-    IpGeolocationResponse,
-    IpGeolocationWithConfidenceAreaResponse,
-    IpGeolocationFullResponse,
-    CountryInfo,
-    HazardReport,
-    UserRisk,
-    AsnInfoResponse,
-    NetworkByIpResponse,
-    TimezoneResponse,
-    UserAgentResponse,
-};
+use BigDataCloud\Query;
+use BigDataCloud\Models\AsnInfo;
+use BigDataCloud\Models\CountryByIpResponse;
+use BigDataCloud\Models\CountryInfo;
+use BigDataCloud\Models\HazardReport;
+use BigDataCloud\Models\IpGeolocationFullResponse;
+use BigDataCloud\Models\IpGeolocationResponse;
+use BigDataCloud\Models\IpGeolocationWithConfidenceAreaResponse;
+use BigDataCloud\Models\NetworkByIpResponse;
+use BigDataCloud\Models\TimeZone;
+use BigDataCloud\Models\UserAgentResponse;
+use BigDataCloud\Models\UserRisk;
 
-/** IP Geolocation package — 13 endpoints. */
+/** IP Geolocation package. Twelve public endpoints. */
 class IpGeolocationApi
 {
-    public function __construct(
-        private readonly HttpClient $http,
-        private readonly string $apiKey,
-    ) {}
+    public function __construct(private readonly HttpClient $http) {}
 
-    /** Returns geolocation data for an IP address. Pass null to use the caller's IP. */
-    public function get(?string $ip = null, string $localityLanguage = 'en'): IpGeolocationResponse
+    /** Geolocation for an IP address. Omit $ip to geolocate the caller. */
+    public function get(?string $ip = null, ?string $localityLanguage = null): IpGeolocationResponse
     {
-        $p = ['localityLanguage' => $localityLanguage];
-        if ($ip !== null) $p['ip'] = $ip;
-        return IpGeolocationResponse::fromArray($this->http->get('ip-geolocation', $this->auth($p)));
+        return IpGeolocationResponse::fromArray($this->http->get('/data/ip-geolocation', (new Query())
+            ->optionalString('ip', $ip)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Returns geolocation including confidence area polygon(s). */
-    public function getWithConfidenceArea(?string $ip = null, string $localityLanguage = 'en'): IpGeolocationWithConfidenceAreaResponse
+    /** Geolocation plus the confidence area. Omit $ip to geolocate the caller. */
+    public function getWithConfidenceArea(?string $ip = null, ?string $localityLanguage = null): IpGeolocationWithConfidenceAreaResponse
     {
-        $p = ['localityLanguage' => $localityLanguage];
-        if ($ip !== null) $p['ip'] = $ip;
-        return IpGeolocationWithConfidenceAreaResponse::fromArray($this->http->get('ip-geolocation-with-confidence', $this->auth($p)));
+        return IpGeolocationWithConfidenceAreaResponse::fromArray($this->http->get('/data/ip-geolocation-with-confidence', (new Query())
+            ->optionalString('ip', $ip)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Returns full geolocation including confidence area and hazard report. */
-    public function getFull(?string $ip = null, string $localityLanguage = 'en'): IpGeolocationFullResponse
+    /** Geolocation, confidence area, and hazard report. Omit $ip to geolocate the caller. */
+    public function getFull(?string $ip = null, ?string $localityLanguage = null): IpGeolocationFullResponse
     {
-        $p = ['localityLanguage' => $localityLanguage];
-        if ($ip !== null) $p['ip'] = $ip;
-        return IpGeolocationFullResponse::fromArray($this->http->get('ip-geolocation-full', $this->auth($p)));
+        return IpGeolocationFullResponse::fromArray($this->http->get('/data/ip-geolocation-full', (new Query())
+            ->optionalString('ip', $ip)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Returns country information for an IP address. */
-    public function getCountryByIp(?string $ip = null, string $localityLanguage = 'en'): CountryInfo
+    /** Country for an IP address, plus the top-level response fields. Omit $ip to use the caller. */
+    public function getCountryByIp(?string $ip = null, ?string $localityLanguage = null): CountryByIpResponse
     {
-        $p = ['localityLanguage' => $localityLanguage];
-        if ($ip !== null) $p['ip'] = $ip;
-        $data = $this->http->get('country-by-ip', $this->auth($p));
-        return CountryInfo::fromArray($data['country'] ?? $data);
+        return CountryByIpResponse::fromArray($this->http->get('/data/country-by-ip', (new Query())
+            ->optionalString('ip', $ip)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Returns detailed information about a country by ISO code. */
-    public function getCountryInfo(string $countryCode, string $localityLanguage = 'en'): CountryInfo
+    /** Country record for an ISO code. The wire parameter is `code`. */
+    public function getCountryInfo(string $countryCode, ?string $localityLanguage = null): CountryInfo
     {
-        return CountryInfo::fromArray($this->http->get('country-info', $this->auth([
-            'code' => $countryCode, 'localityLanguage' => $localityLanguage,
-        ])));
+        return CountryInfo::fromArray($this->http->get('/data/country-info', (new Query())
+            ->requiredString('code', $countryCode)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /**
-     * Returns a list of all countries with full details.
-     * @return CountryInfo[]
-     */
-    public function getAllCountries(string $localityLanguage = 'en'): array
-    {
-        $data = $this->http->get('countries', $this->auth(['localityLanguage' => $localityLanguage]));
-        return array_map(fn(array $c) => CountryInfo::fromArray($c), $data);
-    }
-
-    /** Returns a detailed hazard and threat report for an IP address. */
+    /** Hazard report for an IP address. Omit $ip to report on the caller. */
     public function getHazardReport(?string $ip = null): HazardReport
     {
-        $p = [];
-        if ($ip !== null) $p['ip'] = $ip;
-        return HazardReport::fromArray($this->http->get('hazard-report', $this->auth($p)));
+        return HazardReport::fromArray($this->http->get('/data/hazard-report', (new Query())
+            ->optionalString('ip', $ip)
+            ->all()));
     }
 
-    /** Returns a risk assessment suitable for e-commerce and sign-up flows. */
+    /** Risk band for an IP address. Omit $ip to assess the caller. */
     public function getUserRisk(?string $ip = null): UserRisk
     {
-        $p = [];
-        if ($ip !== null) $p['ip'] = $ip;
-        return UserRisk::fromArray($this->http->get('user-risk', $this->auth($p)));
+        return UserRisk::fromArray($this->http->get('/data/user-risk', (new Query())
+            ->optionalString('ip', $ip)
+            ->all()));
     }
 
-    /** Returns short ASN information (no peers/transit lists). */
-    public function getAsnInfo(string $asn, string $localityLanguage = 'en'): AsnInfoResponse
+    /** Short ASN record. $asn accepts `AS14618`, `ASN14618`, or `14618`. */
+    public function getAsnInfo(string $asn, ?string $localityLanguage = null): AsnInfo
     {
-        return AsnInfoResponse::fromArray($this->http->get('asn-info', $this->auth([
-            'asn' => $asn, 'localityLanguage' => $localityLanguage,
-        ])));
+        return AsnInfo::fromArray($this->http->get('/data/asn-info', (new Query())
+            ->requiredString('asn', $asn)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Returns detailed network information for an IP address. */
-    public function getNetworkByIp(string $ip, string $localityLanguage = 'en'): NetworkByIpResponse
+    /** Network registration for an IP address. Omit $ip to use the caller. */
+    public function getNetworkByIp(?string $ip = null, ?string $localityLanguage = null): NetworkByIpResponse
     {
-        return NetworkByIpResponse::fromArray($this->http->get('network-by-ip', $this->auth([
-            'ip' => $ip, 'localityLanguage' => $localityLanguage,
-        ])));
+        return NetworkByIpResponse::fromArray($this->http->get('/data/network-by-ip', (new Query())
+            ->optionalString('ip', $ip)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Returns timezone information for an IANA timezone ID (e.g. 'Australia/Sydney'). */
-    public function getTimezoneByIanaId(string $ianaTimeZoneId): TimezoneResponse
+    /** Time zone for an IP address. $utcReference is a Unix time used to resolve daylight saving. */
+    public function getTimezoneByIp(?string $ip = null, ?int $utcReference = null): TimeZone
     {
-        return TimezoneResponse::fromArray($this->http->get('timezone-info', $this->auth([
-            'timeZoneId' => $ianaTimeZoneId,
-        ])));
+        return TimeZone::fromArray($this->http->get('/data/timezone-by-ip', (new Query())
+            ->optionalString('ip', $ip)
+            ->optionalInt('utcReference', $utcReference)
+            ->all()));
     }
 
-    /** Returns timezone information for an IP address. */
-    public function getTimezoneByIp(?string $ip = null): TimezoneResponse
+    /** Time zone for an IANA id such as Australia/Sydney. The wire parameter is `timeZoneId`. */
+    public function getTimezoneByIanaId(string $ianaTimeZoneId, ?int $utcReference = null): TimeZone
     {
-        $p = [];
-        if ($ip !== null) $p['ip'] = $ip;
-        return TimezoneResponse::fromArray($this->http->get('timezone-by-ip', $this->auth($p)));
+        return TimeZone::fromArray($this->http->get('/data/timezone-info', (new Query())
+            ->requiredString('timeZoneId', $ianaTimeZoneId)
+            ->optionalInt('utcReference', $utcReference)
+            ->all()));
     }
 
-    /** Parses a User-Agent string into device, OS and browser info. */
+    /** Parse a user-agent string. The wire parameter is `userAgentRaw`. */
     public function parseUserAgent(string $userAgentString): UserAgentResponse
     {
-        if (trim($userAgentString) === '') {
-            throw new \InvalidArgumentException('userAgentString must not be empty.');
-        }
-        return UserAgentResponse::fromArray($this->http->get('user-agent-info', $this->auth([
-            'userAgentRaw' => $userAgentString,
-        ])));
-    }
-
-    private function auth(array $params): array
-    {
-        return array_merge($params, ['key' => $this->apiKey]);
+        return UserAgentResponse::fromArray($this->http->get('/data/user-agent-info', (new Query())
+            ->requiredString('userAgentRaw', $userAgentString)
+            ->all()));
     }
 }
