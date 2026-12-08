@@ -12,8 +12,8 @@ use BigDataCloud\Api\VerificationApi;
 /**
  * Official PHP client for the BigDataCloud APIs.
  *
- * The example address below is pending approval. Change this constant, then the
- * README quick-start, if a different address is chosen.
+ * Requires 64-bit PHP. The example address is BigDataCloudClient::EXAMPLE_IP.
+ * Change that constant, then the README quick-start, if a different address is chosen.
  */
 class BigDataCloudClient
 {
@@ -24,7 +24,7 @@ class BigDataCloudClient
      */
     public const VERSION = '2.0.0';
 
-    /** Example IP. Pending approval; keep this as the single code constant. */
+    /** Example IP. Keep this as the single code constant. */
     public const EXAMPLE_IP = '54.91.86.70';
 
     public const EXAMPLE_ASN = 'AS14618';
@@ -47,6 +47,7 @@ class BigDataCloudClient
      * @param callable(int): void|null $sleeper Delay hook used by retries. Null sleeps for real.
      */
     public function __construct(
+        #[\SensitiveParameter]
         string $apiKey,
         int $timeoutSeconds = 30,
         ?string $baseUrl = null,
@@ -54,9 +55,7 @@ class BigDataCloudClient
         ?Transport $transport = null,
         ?callable $sleeper = null,
     ) {
-        if (trim($apiKey) === '') {
-            throw BigDataCloudException::configuration('The API key must not be empty.');
-        }
+        $apiKey = self::normaliseKey($apiKey);
         if ($timeoutSeconds < 1) {
             throw BigDataCloudException::configuration('Timeout must be at least 1 second.');
         }
@@ -65,13 +64,10 @@ class BigDataCloudClient
         }
 
         $resolvedBase = rtrim($baseUrl ?? HttpClient::DEFAULT_BASE_URL, '/');
-        $scheme = parse_url($resolvedBase, PHP_URL_SCHEME);
-        if ($scheme !== 'https' && $scheme !== 'http') {
-            throw BigDataCloudException::configuration('The base URL must use http or https.');
-        }
+        self::assertBaseUrl($resolvedBase);
 
         $this->http = new HttpClient(
-            trim($apiKey),
+            $apiKey,
             $resolvedBase,
             $timeoutSeconds,
             $maxRetries,
@@ -96,8 +92,8 @@ class BigDataCloudClient
         ?Transport $transport = null,
         ?callable $sleeper = null,
     ): self {
-        $key = getenv('BIGDATACLOUD_API_KEY');
-        if (!is_string($key) || trim($key) === '') {
+        $key = self::environmentValue('BIGDATACLOUD_API_KEY');
+        if ($key === null) {
             throw BigDataCloudException::configuration('BIGDATACLOUD_API_KEY is not set.');
         }
 
@@ -105,14 +101,67 @@ class BigDataCloudClient
     }
 
     /**
-     * Low-level GET for a path under /data/ that the typed methods do not wrap yet.
-     * Returns the decoded JSON. Unknown shapes are left as arrays.
-     *
-     * @param array<string, string|int|float|bool|null> $params
-     * @return array<string, mixed>|list<mixed>
+     * @return array<string, mixed>
      */
-    public function request(string $path, array $params = []): array
+    public function __debugInfo(): array
     {
-        return $this->http->get($path, (new Query())->raw($params)->all());
+        return [
+            'version' => self::VERSION,
+            'ipGeolocation' => $this->ipGeolocation,
+            'networkEngineering' => $this->networkEngineering,
+            'verification' => $this->verification,
+            'reverseGeocoding' => $this->reverseGeocoding,
+        ];
+    }
+
+    private static function normaliseKey(#[\SensitiveParameter] string $apiKey): string
+    {
+        $apiKey = trim($apiKey);
+        if ($apiKey === '') {
+            throw BigDataCloudException::configuration('The API key must not be empty.');
+        }
+        if (preg_match('/^[\x21-\x7E]+$/', $apiKey) !== 1) {
+            throw BigDataCloudException::configuration('The API key contains a character that is not allowed.');
+        }
+
+        return $apiKey;
+    }
+
+    private static function assertBaseUrl(string $baseUrl): void
+    {
+        $scheme = parse_url($baseUrl, PHP_URL_SCHEME);
+        $host = parse_url($baseUrl, PHP_URL_HOST);
+        if ($scheme === 'https') {
+            return;
+        }
+        if ($scheme === 'http' && is_string($host) && self::isLoopback($host)) {
+            return;
+        }
+
+        throw BigDataCloudException::configuration(
+            'The base URL must use https, or http on a loopback host.'
+        );
+    }
+
+    private static function isLoopback(string $host): bool
+    {
+        $host = strtolower(trim($host, '[]'));
+
+        return $host === 'localhost' || $host === '127.0.0.1' || $host === '::1';
+    }
+
+    private static function environmentValue(string $name): ?string
+    {
+        $value = getenv($name);
+        if (is_string($value) && trim($value) !== '') {
+            return $value;
+        }
+        foreach ([$_ENV, $_SERVER] as $bag) {
+            if (isset($bag[$name]) && is_string($bag[$name]) && trim($bag[$name]) !== '') {
+                return $bag[$name];
+            }
+        }
+
+        return null;
     }
 }

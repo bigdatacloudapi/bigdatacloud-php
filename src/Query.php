@@ -81,29 +81,6 @@ final class Query
     }
 
     /**
-     * @param array<string, string|int|float|bool|null> $params
-     */
-    public function raw(array $params): self
-    {
-        foreach ($params as $name => $value) {
-            if ($name === 'key') {
-                throw BigDataCloudException::configuration(
-                    'Pass the API key to the client constructor. It is sent as a request header.'
-                );
-            }
-            if ($value === null) {
-                continue;
-            }
-            if (!is_string($value) && !is_int($value) && !is_float($value) && !is_bool($value)) {
-                throw BigDataCloudException::configuration('Parameters must be strings, numbers, or booleans.');
-            }
-            $this->params[$name] = $value;
-        }
-
-        return $this;
-    }
-
-    /**
      * @return array<string, string|int|float|bool>
      */
     public function all(): array

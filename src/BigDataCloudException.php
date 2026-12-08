@@ -27,7 +27,13 @@ class BigDataCloudException extends RuntimeException
         parent::__construct($message, $statusCode);
     }
 
-    public static function http(int $status, string $body, string $endpoint, string $apiKey): self
+    public static function http(
+        int $status,
+        string $body,
+        string $endpoint,
+        #[\SensitiveParameter]
+        string $apiKey,
+    ): self
     {
         $description = self::description($body);
         $kind = self::kindForStatus($status, $description);
@@ -47,7 +53,12 @@ class BigDataCloudException extends RuntimeException
         );
     }
 
-    public static function network(string $endpoint, string $detail, string $apiKey): self
+    public static function network(
+        string $endpoint,
+        string $detail,
+        #[\SensitiveParameter]
+        string $apiKey,
+    ): self
     {
         $safe = self::redact($detail, $apiKey);
 
@@ -104,7 +115,7 @@ class BigDataCloudException extends RuntimeException
         return ErrorKind::AccessDenied;
     }
 
-    private static function description(string $body): ?string
+    public static function description(string $body): ?string
     {
         if ($body === '') {
             return null;
@@ -126,17 +137,17 @@ class BigDataCloudException extends RuntimeException
     }
 
     /**
-     * Keep at most the first four characters of the key. Shorter keys are masked entirely.
+     * Replace the key with [redacted]. No prefix of the key is kept.
      */
-    public static function redact(?string $text, string $apiKey): ?string
-    {
+    public static function redact(
+        ?string $text,
+        #[\SensitiveParameter]
+        string $apiKey,
+    ): ?string {
         if ($text === null || $apiKey === '' || !str_contains($text, $apiKey)) {
             return $text;
         }
-        $replacement = strlen($apiKey) <= 4
-            ? str_repeat('*', strlen($apiKey))
-            : substr($apiKey, 0, 4) . '…';
 
-        return str_replace($apiKey, $replacement, $text);
+        return str_replace($apiKey, '[redacted]', $text);
     }
 }

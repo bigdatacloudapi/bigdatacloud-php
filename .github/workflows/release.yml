@@ -36,7 +36,7 @@ jobs:
       - name: Test
         run: vendor/bin/phpunit
       - name: Coverage check
-        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs samples --docs tests
+        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs CHANGELOG.md --docs samples --docs tests
       - name: Version matches the tag
         run: |
           export RELEASE_TAG="${GITHUB_REF_NAME#v}"
@@ -77,7 +77,8 @@ jobs:
           http=$(curl -sS -o /tmp/packagist-body -w "%{http_code}" \
             -X POST \
             -H "content-type: application/json" \
-            "https://packagist.org/api/update-package?username=${PACKAGIST_USERNAME}&apiToken=${PACKAGIST_TOKEN}" \
+            -H "Authorization: Bearer ${PACKAGIST_USERNAME}:${PACKAGIST_TOKEN}" \
+            "https://packagist.org/api/update-package" \
             -d '{"repository":{"url":"https://github.com/bigdatacloudapi/bigdatacloud-php"}}')
           if [ "$http" -lt 200 ] || [ "$http" -ge 300 ]; then
             echo "Packagist update failed with HTTP ${http}"

@@ -18,7 +18,7 @@ Create a free account at [bigdatacloud.com/signup](https://www.bigdatacloud.com/
 composer require bigdatacloudapi/bigdatacloud
 ```
 
-PHP 8.2 or newer.
+PHP 8.2 or newer, on a 64-bit build. A 32-bit build cannot hold every integer count exactly.
 
 ## Migrating from `bigdatacloudapi/php-api-client`
 
@@ -40,7 +40,7 @@ The legacy client took a parameter array and returned an untyped array. This cli
 
 ## Quick-start
 
-The example address is `54.91.86.70` (`BigDataCloudClient::EXAMPLE_IP`). It is pending final approval.
+The example address is `54.91.86.70` (`BigDataCloudClient::EXAMPLE_IP`).
 
 ```php
 use BigDataCloud\BigDataCloudClient;
@@ -71,7 +71,7 @@ $client = new BigDataCloudClient(
 
 The keyed API is for server-side code. Do not put the key in a browser or a mobile app. For those, use the keyless client libraries on the [SDK page](https://www.bigdatacloud.com/docs/sdks) (JavaScript, React, Vue, React Native, Swift, Kotlin, and Flutter).
 
-`timeoutSeconds` defaults to 30. `maxRetries` defaults to 2 and applies only to network failures and HTTP 500, 502, 503, and 504. The `User-Agent` is `bigdatacloud-php/<version> (PHP <runtime>)`.
+`timeoutSeconds` defaults to 30 and covers the whole attempt, including reading the body. `maxRetries` defaults to 2, so each call is attempted 3 times. Retries apply to network failures and any HTTP 5xx. HTTP 429 and every other 4xx response are not retried. The `User-Agent` is `bigdatacloud-php/<version> (PHP <runtime>)`. The base URL must be `https`, or `http` on a loopback host.
 
 ## All endpoints
 
@@ -167,9 +167,9 @@ php samples/reverse_geocoding.php
 | `InvalidKey` | HTTP 403 with "access denied or your quota limit has been exceeded" |
 | `AccessDenied` | Any other HTTP 403 |
 | `NotFound` | HTTP 404 |
-| `InvalidRequest` | HTTP 400, 401, and 405, including an invalid IP address |
-| `Server` | HTTP 5xx after retries |
-| `Network` | Connection failure or timeout |
+| `InvalidRequest` | HTTP 400, 401, 405, 429, and any other 4xx. These are not retried |
+| `Server` | An unexpected redirect (any 3xx, not retried), any 5xx after retries, or a 2xx body that is empty, not JSON, or a JSON list |
+| `Network` | Connection failure or timeout. The timeout covers the whole attempt, including the body |
 
 ```php
 use BigDataCloud\BigDataCloudException;
@@ -181,7 +181,7 @@ try {
 }
 ```
 
-`$e->endpoint` is the path, `$e->responseBody` is the raw body, and the key is never included. `$e->getCode()` is the HTTP status, the same number as `$e->statusCode`, or 0 when there was no HTTP response.
+`$e->endpoint` is the path, `$e->responseBody` is the raw body, and the key is replaced with `[redacted]`. `$e->getCode()` is the HTTP status, the same number as `$e->statusCode`, or 0 when there was no HTTP response.
 
 ## Raw and extra fields
 
@@ -193,8 +193,6 @@ $geo = $client->ipGeolocation->get('54.91.86.70');
 $unmodelled = $geo->extra['someNewField'] ?? null;
 $full = $geo->getRaw();
 ```
-
-`request($path, $params)` performs a GET for any path under `/data/` and returns the decoded JSON. Use it when the API adds an endpoint this package does not wrap yet.
 
 ## Versioning and changelog
 
@@ -208,7 +206,7 @@ The local release check is `composer validate --strict`. Packagist publishes fro
 composer validate --strict
 composer install
 vendor/bin/phpunit
-python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs samples --docs tests
+python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs CHANGELOG.md --docs samples --docs tests
 ```
 
 Live tests are skipped unless `BIGDATACLOUD_API_KEY` is set. Regenerate response models, after an `endpoints.json` update, with `python3 scripts/gen_php_models.py`.

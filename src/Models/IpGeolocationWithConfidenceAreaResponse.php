@@ -59,4 +59,9 @@ class IpGeolocationWithConfidenceAreaResponse extends JsonModel
             extra: $extra,
         );
     }
+
+    public function getRaw(): array
+    {
+        return $this->raw;
+    }
 }

@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace BigDataCloud;
 
 /**
- * cURL transport. One handle is kept for the life of this instance so later
- * requests reuse the connection and the TLS session. Redirects are not followed,
- * so the API key header stays on the original host.
+ * cURL transport. One handle is kept for this process so later requests reuse
+ * the connection and the TLS session. After a fork the handle is dropped and
+ * created again, because the parent and child must not share it.
+ * Redirects are not followed, so the API key header stays on the original host.
+ * CURLOPT_TIMEOUT covers the whole attempt, including reading the body.
  */
 final class CurlTransport implements Transport
 {
     private ?\CurlHandle $handle = null;
+    private ?int $pid = null;
 
-    public function request(string $method, string $url, array $headers, int $timeoutSeconds): TransportResponse
-    {
+    public function request(
+        string $method,
+        string $url,
+        #[\SensitiveParameter]
+        array $headers,
+        int $timeoutSeconds,
+    ): TransportResponse {
         $handle = $this->handle();
         if ($handle === null) {
             return TransportResponse::network('Could not start the request.');
@@ -54,22 +62,20 @@ final class CurlTransport implements Transport
         return new TransportResponse($status, (string) $body);
     }
 
-    public function __destruct()
-    {
-        if ($this->handle !== null) {
-            curl_close($this->handle);
-            $this->handle = null;
-        }
-    }
-
     private function handle(): ?\CurlHandle
     {
+        $pid = getmypid();
+        if ($this->handle !== null && ($pid === false || $this->pid !== $pid)) {
+            $this->handle = null;
+            $this->pid = null;
+        }
         if ($this->handle === null) {
-            $handle = curl_init();
-            if ($handle === false) {
+            $created = curl_init();
+            if ($created === false) {
                 return null;
             }
-            $this->handle = $handle;
+            $this->handle = $created;
+            $this->pid = $pid === false ? null : $pid;
         }
 
         return $this->handle;

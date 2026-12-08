@@ -13,8 +13,7 @@ This project follows [Semantic Versioning](https://semver.org/). Packagist reads
 - Nullable response models for every documented field, including `hazardReport.isAnycast`.
 - `raw` and `extra` on every model, plus `getRaw()`, so a field the SDK does not know yet is still readable. A missing boolean or number stays `null`.
 - Typed errors. `BigDataCloudException::$kind` is one of `Configuration`, `InvalidKey`, `QuotaExceeded`, `AccessDenied`, `NotFound`, `InvalidRequest`, `Server`, or `Network`.
-- Retries for network failures and HTTP 500, 502, 503, and 504, with exponential back-off and jitter. `maxRetries` defaults to 2.
-- `BigDataCloudClient::request()` for a GET under `/data/` that the typed methods do not wrap yet.
+- Retries for network failures and any HTTP 5xx, with exponential back-off and jitter. `maxRetries` defaults to 2, which is 3 attempts in total.
 - A custom `Transport`, so tests can replace cURL.
 - Mocked tests for all 26 endpoints, plus live tests that run only when `BIGDATACLOUD_API_KEY` is set.
 - GitHub Actions CI, Dependabot, and a release workflow gated by the `release` environment.
@@ -42,6 +41,17 @@ This project follows [Semantic Versioning](https://semver.org/). Packagist reads
 - Minimum PHP version is 8.2. PHP 8.1 no longer receives security fixes.
 - Full carrier records use `AsnInfo`. Short peer, via-carrier, and rank rows use `AsnSummary`. Locality levels use `LocalityArea`.
 
+### Breaking
+
+- `getAsnInfo()` returns `AsnInfo` instead of `AsnInfoResponse`. `getTimezoneByIp()`, `getTimezoneByIanaId()`, and `getTimezoneByLocation()` return `TimeZone` instead of `TimezoneResponse`.
+- Removed classes: `AdministrativeArea`, `AsnInfoResponse`, `AsnPeer`, `Carrier`, and `TimezoneResponse`.
+- Removed properties: `Currency::$isoName`; `EmailVerificationResponse::$isValidForReceiving`; `Location::$countryCode`, `$countryName`, `$isEuropeanUnion`, `$locality`, and `$principalSubdivisionCode`; `Network::$asn`; `ReverseGeocode*::$isEuropeanUnion`; `UserAgentResponse::$userAgentRaw`.
+- Every model property is now nullable.
+- `HttpClient::VERSION` was removed.
+- The `HttpClient` constructor now takes `$apiKey` first.
+- The `BigDataCloudException` constructor now takes `ErrorKind` as its second parameter.
+- Removed `BigDataCloudClient::request()`. The package covers exactly the 26 public endpoints.
+
 ### Deprecated
 
 - No method aliases. The existing public method names already matched the canonical names (`get`, `getFull`, `getWithConfidenceArea`, `getAsnInfoFull`, and the rest). Parameter names that differ from the wire name are unchanged, so existing named arguments such as `$phoneNumber` and `$ipv4` still work. The wire names are `number` and `isv4`.
@@ -54,7 +64,7 @@ This project follows [Semantic Versioning](https://semver.org/). Packagist reads
 
 ### Security
 
-- The API key is no longer placed in the query string, and exception text keeps at most the first four characters of the key.
+- The API key is no longer placed in the query string, and exception text replaces the key with `[redacted]`. No prefix of the key is kept.
 
 ## [1.0.0] - 2026-04-11
 

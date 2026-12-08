@@ -297,6 +297,11 @@ class %s extends JsonModel
 %s
         );
     }
+
+    public function getRaw(): array
+    {
+        return $this->raw;
+    }
 }
 ''' % (doc, where, cls, '\n'.join(props), key_lines, '\n'.join(assigns))
 

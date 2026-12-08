@@ -48,6 +48,8 @@ final class CoverageCheckTest extends TestCase
             '--docs',
             $root . '/README.md',
             '--docs',
+            $root . '/CHANGELOG.md',
+            '--docs',
             $root . '/samples',
             '--docs',
             $root . '/tests',

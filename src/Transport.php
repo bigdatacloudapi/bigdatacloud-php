@@ -12,5 +12,11 @@ interface Transport
     /**
      * @param list<string> $headers Header lines such as "Accept: application/json".
      */
-    public function request(string $method, string $url, array $headers, int $timeoutSeconds): TransportResponse;
+    public function request(
+        string $method,
+        string $url,
+        #[\SensitiveParameter]
+        array $headers,
+        int $timeoutSeconds,
+    ): TransportResponse;
 }

@@ -77,7 +77,7 @@ final class ErrorsTest extends TestCase
                 'description' => 'invalid api key ' . $secret,
             ], JSON_THROW_ON_ERROR)),
         ]);
-        $client = new BigDataCloudClient($secret, 30, 'http://bdc.test', 2, $transport, static function (int $microseconds): void {
+        $client = new BigDataCloudClient($secret, 30, 'http://127.0.0.1', 2, $transport, static function (int $microseconds): void {
         });
         try {
             $client->ipGeolocation->get();
@@ -88,7 +88,14 @@ final class ErrorsTest extends TestCase
             self::assertStringNotContainsString($secret, $e->getMessage());
             self::assertStringNotContainsString($secret, $e->responseBody);
             self::assertStringNotContainsString($secret, (string) $e->apiDescription);
-            self::assertStringContainsString('supe…', (string) $e->apiDescription);
+            self::assertStringContainsString('[redacted]', (string) $e->apiDescription);
+            self::assertStringNotContainsString('supe', (string) $e->apiDescription);
+            self::assertStringNotContainsString($secret, $e->getTraceAsString());
+            $trace = $e->getTraceAsString();
+            foreach ($e->getTrace() as $frame) {
+                $trace .= ' ' . print_r($frame['args'] ?? [], true);
+            }
+            self::assertStringNotContainsString($secret, $trace);
             self::assertStringNotContainsString($secret, $transport->requests[0]['url']);
             self::assertCount(1, $transport->requests, '403 must not be retried');
         }
@@ -103,7 +110,7 @@ final class ErrorsTest extends TestCase
             new TransportResponse(503, '{"status":503}'),
             new TransportResponse(200, $body),
         ]);
-        $client = new BigDataCloudClient('test-key', 30, 'http://bdc.test', 2, $transport, static function (int $microseconds) use (&$sleeps): void {
+        $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 2, $transport, static function (int $microseconds) use (&$sleeps): void {
             $sleeps[] = $microseconds;
         });
         $risk = $client->ipGeolocation->getUserRisk();
@@ -123,7 +130,7 @@ final class ErrorsTest extends TestCase
             new TransportResponse(500, '{"status":500,"description":"try again"}'),
             new TransportResponse(500, '{"status":500,"description":"try again"}'),
         ]);
-        $client = new BigDataCloudClient('test-key', 30, 'http://bdc.test', 2, $transport, static function (int $microseconds): void {
+        $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 2, $transport, static function (int $microseconds): void {
         });
         try {
             $client->ipGeolocation->get();
@@ -140,7 +147,7 @@ final class ErrorsTest extends TestCase
         $transport = new ArrayTransport([
             new TransportResponse(400, '{"status":400,"description":"bad"}'),
         ]);
-        $client = new BigDataCloudClient('test-key', 30, 'http://bdc.test', 2, $transport, static function (int $microseconds): void {
+        $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 2, $transport, static function (int $microseconds): void {
         });
         try {
             $client->ipGeolocation->get();
@@ -157,7 +164,7 @@ final class ErrorsTest extends TestCase
             TransportResponse::network('connection reset'),
             TransportResponse::network('connection reset'),
         ]);
-        $client = new BigDataCloudClient('test-key', 30, 'http://bdc.test', 1, $transport, static function (int $microseconds): void {
+        $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 1, $transport, static function (int $microseconds): void {
         });
         try {
             $client->ipGeolocation->get();
@@ -170,6 +177,95 @@ final class ErrorsTest extends TestCase
         }
     }
 
+    public function testDefaultRetryCountIsThreeAttempts(): void
+    {
+        $transport = new ArrayTransport([
+            new TransportResponse(500, '{"status":500}'),
+            new TransportResponse(500, '{"status":500}'),
+            new TransportResponse(500, '{"status":500}'),
+        ]);
+        $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', transport: $transport, sleeper: static function (int $microseconds): void {
+        });
+        try {
+            $client->ipGeolocation->get();
+            self::fail('expected a server error');
+        } catch (BigDataCloudException $e) {
+            self::assertSame(ErrorKind::Server, $e->kind);
+            self::assertCount(3, $transport->requests);
+        }
+    }
+
+    public function testOther5xxStatusesAreRetried(): void
+    {
+        foreach ([501, 520] as $status) {
+            $transport = new ArrayTransport([
+                new TransportResponse($status, '{"status":' . $status . '}'),
+                new TransportResponse($status, '{"status":' . $status . '}'),
+                new TransportResponse($status, '{"status":' . $status . '}'),
+            ]);
+            $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 2, $transport, static function (int $microseconds): void {
+            });
+            try {
+                $client->ipGeolocation->get();
+                self::fail('expected a server error for ' . $status);
+            } catch (BigDataCloudException $e) {
+                self::assertSame(ErrorKind::Server, $e->kind, (string) $status);
+                self::assertCount(3, $transport->requests, (string) $status);
+            }
+        }
+    }
+
+    public function test429IsNotRetried(): void
+    {
+        $transport = new ArrayTransport([
+            new TransportResponse(429, '{"status":429,"description":"slow down"}'),
+        ]);
+        $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 2, $transport, static function (int $microseconds): void {
+        });
+        try {
+            $client->ipGeolocation->get();
+            self::fail('expected an invalid request');
+        } catch (BigDataCloudException $e) {
+            self::assertSame(ErrorKind::InvalidRequest, $e->kind);
+            self::assertSame(429, $e->getCode());
+            self::assertCount(1, $transport->requests);
+        }
+    }
+
+    public function testRedirectIsAServerErrorAndIsNotRetried(): void
+    {
+        $transport = new ArrayTransport([
+            new TransportResponse(302, ''),
+            new TransportResponse(200, '{"ok":true}'),
+        ]);
+        $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 2, $transport, static function (int $microseconds): void {
+        });
+        try {
+            $client->ipGeolocation->get();
+            self::fail('expected a redirect error');
+        } catch (BigDataCloudException $e) {
+            self::assertSame(ErrorKind::Server, $e->kind);
+            self::assertStringContainsString('unexpected redirect', $e->getMessage());
+            self::assertCount(1, $transport->requests);
+        }
+    }
+
+    public function testUndecodableSuccessBodiesAreServerErrors(): void
+    {
+        foreach (['', 'null', 'not-json', '[1,2]'] as $body) {
+            $transport = new ArrayTransport([new TransportResponse(200, $body)]);
+            $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 0, $transport, static function (int $microseconds): void {
+            });
+            try {
+                $client->ipGeolocation->get();
+                self::fail('expected a server error for ' . $body);
+            } catch (BigDataCloudException $e) {
+                self::assertSame(ErrorKind::Server, $e->kind, $body);
+                self::assertStringContainsString('Could not decode', $e->getMessage(), $body);
+            }
+        }
+    }
+
     private function failWith(int $status, string $description): BigDataCloudException
     {
         $transport = new ArrayTransport([
@@ -178,7 +274,7 @@ final class ErrorsTest extends TestCase
                 'description' => $description,
             ], JSON_THROW_ON_ERROR)),
         ]);
-        $client = new BigDataCloudClient('test-key', 30, 'http://bdc.test', 0, $transport, static function (int $microseconds): void {
+        $client = new BigDataCloudClient('test-key', 30, 'http://127.0.0.1', 0, $transport, static function (int $microseconds): void {
         });
         try {
             $client->ipGeolocation->get();

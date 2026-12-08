@@ -22,7 +22,13 @@ final class ArrayTransport implements Transport
         $this->queued = $queued;
     }
 
-    public function request(string $method, string $url, array $headers, int $timeoutSeconds): TransportResponse
+    public function request(
+        string $method,
+        string $url,
+        #[\SensitiveParameter]
+        array $headers,
+        int $timeoutSeconds,
+    ): TransportResponse
     {
         $this->requests[] = [
             'method' => $method,

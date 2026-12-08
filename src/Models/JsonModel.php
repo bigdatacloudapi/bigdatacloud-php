@@ -7,6 +7,8 @@ namespace BigDataCloud\Models;
 /**
  * Shared JSON decoding. Missing booleans and numbers stay null, and keys this
  * model does not know are kept on {@see $extra} so a new API field is never dropped.
+ * Integer fields assume 64-bit PHP. Counts that do not fit in an integer stay
+ * decimal strings.
  */
 abstract class JsonModel
 {
@@ -178,8 +180,5 @@ abstract class JsonModel
      *
      * @return array<string, mixed>
      */
-    public function getRaw(): array
-    {
-        return $this->raw;
-    }
+    abstract public function getRaw(): array;
 }

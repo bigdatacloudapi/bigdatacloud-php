@@ -55,4 +55,9 @@ class LocalityArea extends JsonModel
             extra: $extra,
         );
     }
+
+    public function getRaw(): array
+    {
+        return $this->raw;
+    }
 }

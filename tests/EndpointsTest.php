@@ -85,7 +85,7 @@ final class EndpointsTest extends TestCase
 
     private function client(ArrayTransport $transport): BigDataCloudClient
     {
-        return new BigDataCloudClient('test-key', 9, 'http://bdc.test', 0, $transport, static function (int $microseconds): void {
+        return new BigDataCloudClient('test-key', 9, 'http://127.0.0.1', 0, $transport, static function (int $microseconds): void {
         });
     }
 
@@ -160,7 +160,7 @@ final class EndpointsTest extends TestCase
         $parts = parse_url($request['url']);
         self::assertIsArray($parts);
         self::assertSame($path, $parts['path'] ?? null);
-        self::assertSame('bdc.test', $parts['host'] ?? null);
+        self::assertSame('127.0.0.1', $parts['host'] ?? null);
         $actual = [];
         if (isset($parts['query'])) {
             parse_str($parts['query'], $actual);

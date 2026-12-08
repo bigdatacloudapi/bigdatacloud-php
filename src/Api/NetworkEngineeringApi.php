@@ -123,7 +123,7 @@ class NetworkEngineeringApi
 
     /**
      * Networks inside a CIDR. depthLimit, subnetsBatchSize, and subnetsOffset are omitted unless set.
-     * subnetsBatchSize cannot exceed 20.
+     * depthLimit must be at least 1. subnetsBatchSize cannot exceed 20.
      */
     public function getNetworksByCidr(
         string $cidr,
@@ -135,7 +135,7 @@ class NetworkEngineeringApi
         return NetworkByCidrResponse::fromArray($this->http->get('/data/network-by-cidr', (new Query())
             ->requiredString('cidr', $cidr)
             ->optionalString('localityLanguage', $localityLanguage)
-            ->optionalInt('depthLimit', $depthLimit, 0, null)
+            ->optionalInt('depthLimit', $depthLimit, 1, null)
             ->optionalInt('subnetsBatchSize', $subnetsBatchSize, 1, 20)
             ->optionalInt('subnetsOffset', $subnetsOffset, 0, null)
             ->all()));

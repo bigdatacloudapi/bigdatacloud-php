@@ -37,7 +37,7 @@ jobs:
       - name: Test
         run: vendor/bin/phpunit
       - name: Coverage check
-        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs samples --docs tests
+        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs CHANGELOG.md --docs samples --docs tests
 
   live:
     name: Live API

@@ -13,12 +13,12 @@ final class Ipv6CountsTest extends TestCase
     public function testConfidenceResponseKeepsTheAddressCount(): void
     {
         $body = (string) file_get_contents(__DIR__ . '/fixtures/ipv6-with-confidence.json');
-        $client = new BigDataCloudClient('test-key', 9, 'http://bdc.test', 0, new ArrayTransport([
+        $client = new BigDataCloudClient('test-key', 9, 'http://127.0.0.1', 0, new ArrayTransport([
             new TransportResponse(200, $body),
         ]), static function (int $microseconds): void {
         });
 
-        $geo = $client->ipGeolocation->getWithConfidenceArea('2001:db8:4860::8888');
+        $geo = $client->ipGeolocation->getWithConfidenceArea('2001:db8::1');
 
         self::assertIsString($geo->network?->totalAddresses);
         self::assertSame('4835703278458516698824704', $geo->network?->totalAddresses);
@@ -29,7 +29,7 @@ final class Ipv6CountsTest extends TestCase
     public function testNetworkByCidrKeepsTheAddressCounts(): void
     {
         $body = (string) file_get_contents(__DIR__ . '/fixtures/ipv6-network-by-cidr.json');
-        $client = new BigDataCloudClient('test-key', 9, 'http://bdc.test', 0, new ArrayTransport([
+        $client = new BigDataCloudClient('test-key', 9, 'http://127.0.0.1', 0, new ArrayTransport([
             new TransportResponse(200, $body),
         ]), static function (int $microseconds): void {
         });
