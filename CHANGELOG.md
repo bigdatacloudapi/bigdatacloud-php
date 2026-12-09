@@ -17,7 +17,7 @@ This project follows [Semantic Versioning](https://semver.org/). Packagist reads
 - A custom `Transport`, so tests can replace cURL.
 - Mocked tests for all 26 endpoints, plus live tests that run only when `BIGDATACLOUD_API_KEY` is set.
 - GitHub Actions CI, Dependabot, and a release workflow gated by the `release` environment.
-- `BigDataCloudClient::EXAMPLE_IP` (`54.91.86.70`) and the other documented example values, in one place.
+- `BigDataCloudClient::EXAMPLE_IP` (`54.91.86.70`) and the other documented example values, in one place. The example phone is `+61491570006` with country code `au`.
 
 ### Changed
 

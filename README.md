@@ -149,6 +149,8 @@ $place = $client->reverseGeocoding->reverseGeocode(-34.93129, 138.59669);
 echo $place->city, ', ', $place->countryName, PHP_EOL;
 ```
 
+The example phone is `+61491570006` with country code `au` (`BigDataCloudClient::EXAMPLE_PHONE` and `EXAMPLE_COUNTRY_CODE`).
+
 Samples for every method are in `samples/`. Run them with `BIGDATACLOUD_API_KEY` set:
 
 ```bash

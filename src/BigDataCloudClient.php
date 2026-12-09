@@ -33,8 +33,12 @@ class BigDataCloudClient
     public const EXAMPLE_CIDR = '8.0.0.0/8';
     public const EXAMPLE_TIME_ZONE = 'Australia/Sydney';
     public const EXAMPLE_EMAIL = 'support@bigdatacloud.com';
-    public const EXAMPLE_PHONE = '201+867-5309';
-    public const EXAMPLE_COUNTRY_CODE = 'us';
+
+    /** Example phone, always in international form. */
+    public const EXAMPLE_PHONE = '+61491570006';
+
+    /** Country code for {@see EXAMPLE_PHONE}. Not used by the other examples. */
+    public const EXAMPLE_COUNTRY_CODE = 'au';
 
     public readonly IpGeolocationApi $ipGeolocation;
     public readonly NetworkEngineeringApi $networkEngineering;

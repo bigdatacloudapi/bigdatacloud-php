@@ -78,9 +78,11 @@ final class ClientTest extends TestCase
         self::assertStringEndsWith(')', $ua);
     }
 
-    public function testExampleIpConstant(): void
+    public function testExampleConstants(): void
     {
         self::assertSame('54.91.86.70', BigDataCloudClient::EXAMPLE_IP);
+        self::assertSame('+61491570006', BigDataCloudClient::EXAMPLE_PHONE);
+        self::assertSame('au', BigDataCloudClient::EXAMPLE_COUNTRY_CODE);
     }
 
     public function testHttpClientRejectsPathsOutsideThePublicSet(): void
