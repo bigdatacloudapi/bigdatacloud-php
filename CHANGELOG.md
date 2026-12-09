@@ -38,7 +38,6 @@ This project follows [Semantic Versioning](https://semver.org/). Packagist reads
 - `validatePhoneByIp()` takes an optional IP. Omit it only when the caller address is the one you mean. On a server, that is the server.
 - `getNetworkByIp()` takes an optional IP.
 - Configuration failures, including a missing `BIGDATACLOUD_API_KEY`, throw `BigDataCloudException` with kind `Configuration`. That class extends `RuntimeException`. An empty key used to throw `InvalidArgumentException`.
-- Minimum PHP version is 8.3.
 - Full carrier records use `AsnInfo`. Short peer, via-carrier, and rank rows use `AsnSummary`. Locality levels use `LocalityArea`.
 
 ### Breaking
