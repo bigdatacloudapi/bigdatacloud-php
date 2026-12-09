@@ -4,45 +4,46 @@ declare(strict_types=1);
 
 namespace BigDataCloud\Models;
 
-class BgpPrefix
+/**
+ * One page of prefixes-list.
+ *
+ * Generated from endpoints.json (ROOT:prefixes-list). Regenerate with scripts/gen_php_models.py.
+ */
+class PrefixesListResponse extends JsonModel
 {
     public function __construct(
-        public readonly string $bgpPrefix,
-        public readonly string $bgpPrefixNetworkAddress,
-        public readonly string $bgpPrefixLastAddress,
-        public readonly int $totalAddresses,
-        public readonly string $allocationDate,
-        public readonly bool $isBogon,
+        public readonly ?int $total = null,
+        public readonly ?int $offset = null,
+        public readonly ?int $batch = null,
+        /** @var list<BgpPrefix>|null */
+        public readonly ?array $prefixes = null,
+        /** @var array<string, mixed> Full JSON object this model was decoded from. */
+        public readonly array $raw = [],
+        /** @var array<string, mixed> Keys this model does not recognise. */
+        public readonly array $extra = [],
     ) {}
 
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data): static
     {
-        return new self(
-            bgpPrefix: (string) ($data['bgpPrefix'] ?? ''),
-            bgpPrefixNetworkAddress: (string) ($data['bgpPrefixNetworkAddress'] ?? ''),
-            bgpPrefixLastAddress: (string) ($data['bgpPrefixLastAddress'] ?? ''),
-            totalAddresses: (int) ($data['totalAddresses'] ?? 0),
-            allocationDate: (string) ($data['allocationDate'] ?? ''),
-            isBogon: (bool) ($data['isBogon'] ?? false),
+        [$known, $extra] = self::split($data, [
+            'total',
+            'offset',
+            'batch',
+            'prefixes',
+        ]);
+
+        return new static(
+            total: self::asInt($known['total']),
+            offset: self::asInt($known['offset']),
+            batch: self::asInt($known['batch']),
+            prefixes: self::decodeList($known['prefixes'], BgpPrefix::fromArray(...)),
+            raw: $data,
+            extra: $extra,
         );
     }
-}
 
-class PrefixesListResponse
-{
-    /** @param BgpPrefix[] $prefixes */
-    public function __construct(
-        public readonly string $asn,
-        public readonly int $total,
-        public readonly array $prefixes,
-    ) {}
-
-    public static function fromArray(array $data): self
+    public function getRaw(): array
     {
-        return new self(
-            asn: (string) ($data['asn'] ?? ''),
-            total: (int) ($data['total'] ?? 0),
-            prefixes: array_map(fn(array $p) => BgpPrefix::fromArray($p), $data['prefixes'] ?? []),
-        );
+        return $this->raw;
     }
 }

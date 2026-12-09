@@ -4,28 +4,54 @@ declare(strict_types=1);
 
 namespace BigDataCloud\Models;
 
-class PhoneValidationResponse
+/**
+ * Response for phone-number-validate and phone-number-validate-by-ip.
+ *
+ * Generated from endpoints.json (ROOT:phone-number-validate, ROOT:phone-number-validate-by-ip). Regenerate with scripts/gen_php_models.py.
+ */
+class PhoneValidationResponse extends JsonModel
 {
     public function __construct(
-        public readonly bool $isValid,
-        public readonly string $e164Format,
-        public readonly string $internationalFormat,
-        public readonly string $nationalFormat,
-        public readonly string $lineType,
-        public readonly string $location,
-        public readonly CountryInfo $country,
+        public readonly ?bool $isValid = null,
+        public readonly ?string $e164Format = null,
+        public readonly ?string $internationalFormat = null,
+        public readonly ?string $nationalFormat = null,
+        public readonly ?string $location = null,
+        public readonly ?string $lineType = null,
+        public readonly ?CountryInfo $country = null,
+        /** @var array<string, mixed> Full JSON object this model was decoded from. */
+        public readonly array $raw = [],
+        /** @var array<string, mixed> Keys this model does not recognise. */
+        public readonly array $extra = [],
     ) {}
 
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data): static
     {
-        return new self(
-            isValid: (bool) ($data['isValid'] ?? false),
-            e164Format: (string) ($data['e164Format'] ?? ''),
-            internationalFormat: (string) ($data['internationalFormat'] ?? ''),
-            nationalFormat: (string) ($data['nationalFormat'] ?? ''),
-            lineType: (string) ($data['lineType'] ?? ''),
-            location: (string) ($data['location'] ?? ''),
-            country: CountryInfo::fromArray($data['country'] ?? []),
+        [$known, $extra] = self::split($data, [
+            'isValid',
+            'e164Format',
+            'internationalFormat',
+            'nationalFormat',
+            'location',
+            'lineType',
+            'country',
+        ]);
+
+        return new static(
+            isValid: self::asBool($known['isValid']),
+            e164Format: self::asString($known['e164Format']),
+            internationalFormat: self::asString($known['internationalFormat']),
+            nationalFormat: self::asString($known['nationalFormat']),
+            location: self::asString($known['location']),
+            lineType: self::asString($known['lineType']),
+            country: CountryInfo::fromNullable(self::objectArray($known['country'])),
+            raw: $data,
+            extra: $extra,
         );
+    }
+
+    public function getRaw(): array
+    {
+        return $this->raw;
     }
 }

@@ -7,22 +7,20 @@ namespace BigDataCloud;
 use BigDataCloud\Models\GeoPoint;
 
 /**
- * Helper for working with confidence area point arrays.
+ * Splits a confidence-area point list into closed polygon rings.
  *
- * The confidenceArea field may encode multiple polygons in a flat array.
- * Do NOT treat the entire array as a single polygon ring.
+ * The confidenceArea field may encode several polygons in one flat array.
+ * Do not treat the whole array as a single ring.
  */
 class ConfidenceAreaHelper
 {
     /**
-     * Splits a flat confidence area point list into individual closed polygon rings.
-     *
-     * @param  GeoPoint[] $points The raw confidenceArea from the API.
-     * @return GeoPoint[][] Array of polygon rings. Each ring is closed (first === last point).
+     * @param list<GeoPoint> $points
+     * @return list<list<GeoPoint>> Each ring is closed (the first point equals the last).
      */
     public static function splitIntoPolygons(array $points): array
     {
-        if (empty($points)) {
+        if ($points === []) {
             return [];
         }
 
@@ -30,10 +28,11 @@ class ConfidenceAreaHelper
         $current = [];
 
         foreach ($points as $point) {
-            if (!empty($current)) {
+            if ($current !== []) {
                 $first = $current[0];
-                if (self::approxEqual($first->latitude, $point->latitude) &&
-                    self::approxEqual($first->longitude, $point->longitude)) {
+                if (self::approxEqual($first->latitude, $point->latitude)
+                    && self::approxEqual($first->longitude, $point->longitude)
+                ) {
                     $current[] = $point;
                     if (count($current) >= 4) {
                         $polygons[] = $current;
@@ -45,7 +44,6 @@ class ConfidenceAreaHelper
             $current[] = $point;
         }
 
-        // Handle unclosed trailing polygon
         if (count($current) >= 3) {
             $current[] = $current[0];
             $polygons[] = $current;
@@ -54,14 +52,20 @@ class ConfidenceAreaHelper
         return $polygons;
     }
 
-    /** Returns true when the confidence area encodes more than one polygon. */
+    /**
+     * @param list<GeoPoint> $points
+     */
     public static function isMultiPolygon(array $points): bool
     {
         return count(self::splitIntoPolygons($points)) > 1;
     }
 
-    private static function approxEqual(float $a, float $b): bool
+    private static function approxEqual(?float $a, ?float $b): bool
     {
+        if ($a === null || $b === null) {
+            return false;
+        }
+
         return abs($a - $b) < 1e-5;
     }
 }

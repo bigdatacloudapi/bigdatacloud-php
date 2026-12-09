@@ -5,69 +5,52 @@ declare(strict_types=1);
 namespace BigDataCloud\Api;
 
 use BigDataCloud\HttpClient;
-use BigDataCloud\Models\{PhoneValidationResponse, EmailVerificationResponse};
+use BigDataCloud\Query;
+use BigDataCloud\Models\EmailVerificationResponse;
+use BigDataCloud\Models\PhoneValidationResponse;
 
-/** Phone & Email Verification package — 3 endpoints. */
+/** Phone and email verification. Three public endpoints. */
 class VerificationApi
 {
-    public function __construct(
-        private readonly HttpClient $http,
-        private readonly string $apiKey,
-    ) {}
+    public function __construct(private readonly HttpClient $http) {}
 
     /**
-     * Validates a phone number. countryCode (e.g. 'AU') is required.
-     * If you know the caller's IP but not their country, use validatePhoneByIp() instead.
+     * Validate a phone number in a known country.
+     * The wire name for $phoneNumber is `number`.
      */
-    public function validatePhone(string $phoneNumber, string $countryCode): PhoneValidationResponse
-    {
-        if (trim($phoneNumber) === '') {
-            throw new \InvalidArgumentException('phoneNumber must not be empty.');
-        }
-        if (trim($countryCode) === '') {
-            throw new \InvalidArgumentException(
-                'countryCode is required for validatePhone (e.g. "AU"). ' .
-                'If you know the caller\'s IP, use validatePhoneByIp() instead.'
-            );
-        }
-        return PhoneValidationResponse::fromArray($this->http->get('phone-number-validate', $this->auth([
-            'number' => $phoneNumber, 'countryCode' => $countryCode,
-        ])));
+    public function validatePhone(
+        string $phoneNumber,
+        string $countryCode,
+        ?string $localityLanguage = null,
+    ): PhoneValidationResponse {
+        return PhoneValidationResponse::fromArray($this->http->get('/data/phone-number-validate', (new Query())
+            ->requiredString('number', $phoneNumber)
+            ->requiredString('countryCode', $countryCode)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
     /**
-     * Validates a phone number using ip for country detection.
-     * ip must be the end user's IP address — never the server's.
+     * Validate a phone number, using an IP address for the country.
+     * Omit $ip to use the caller. On a server, that is the server's address, so pass the end user's IP when you have it.
      */
-    public function validatePhoneByIp(string $phoneNumber, string $ip): PhoneValidationResponse
-    {
-        if (trim($phoneNumber) === '') {
-            throw new \InvalidArgumentException('phoneNumber must not be empty.');
-        }
-        if (trim($ip) === '') {
-            throw new \InvalidArgumentException(
-                'ip is required for validatePhoneByIp — pass the end user\'s IP. ' .
-                'If you know the country, use validatePhone() with countryCode instead.'
-            );
-        }
-        return PhoneValidationResponse::fromArray($this->http->get('phone-number-validate-by-ip', $this->auth([
-            'number' => $phoneNumber, 'ip' => $ip,
-        ])));
+    public function validatePhoneByIp(
+        string $phoneNumber,
+        ?string $ip = null,
+        ?string $localityLanguage = null,
+    ): PhoneValidationResponse {
+        return PhoneValidationResponse::fromArray($this->http->get('/data/phone-number-validate-by-ip', (new Query())
+            ->requiredString('number', $phoneNumber)
+            ->optionalString('ip', $ip)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Verifies an email address — checks syntax, mail server, and disposable status. */
+    /** Check an email address for syntax, a mail server, and disposable-domain status. */
     public function verifyEmail(string $emailAddress): EmailVerificationResponse
     {
-        if (trim($emailAddress) === '') {
-            throw new \InvalidArgumentException('emailAddress must not be empty.');
-        }
-        return EmailVerificationResponse::fromArray($this->http->get('email-verify', $this->auth([
-            'emailAddress' => $emailAddress,
-        ])));
-    }
-
-    private function auth(array $params): array
-    {
-        return array_merge($params, ['key' => $this->apiKey]);
+        return EmailVerificationResponse::fromArray($this->http->get('/data/email-verify', (new Query())
+            ->requiredString('emailAddress', $emailAddress)
+            ->all()));
     }
 }

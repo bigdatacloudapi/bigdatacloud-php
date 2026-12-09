@@ -4,33 +4,74 @@ declare(strict_types=1);
 
 namespace BigDataCloud\Models;
 
-class Network
+/**
+ * Network registration nested on an IP geolocation response. totalAddresses is a decimal string.
+ *
+ * Generated from endpoints.json (ip-geolocation.network, ip-geolocation-full.network, ip-geolocation-with-confidence.network). Regenerate with scripts/gen_php_models.py.
+ */
+class Network extends JsonModel
 {
-    /** @param Carrier[] $carriers */
     public function __construct(
-        public readonly string $registry,
-        public readonly string $registryStatus,
-        public readonly string $registeredCountry,
-        public readonly string $registeredCountryName,
-        public readonly string $organisation,
-        public readonly string $bgpPrefix,
-        public readonly string $asn,
-        public readonly bool $isBogon,
-        public readonly array $carriers,
+        public readonly ?string $registry = null,
+        public readonly ?string $registryStatus = null,
+        public readonly ?string $registeredCountry = null,
+        public readonly ?string $registeredCountryName = null,
+        public readonly ?string $organisation = null,
+        public readonly ?bool $isReachableGlobally = null,
+        public readonly ?bool $isBogon = null,
+        public readonly ?string $bgpPrefix = null,
+        public readonly ?string $bgpPrefixNetworkAddress = null,
+        public readonly ?string $bgpPrefixLastAddress = null,
+        public readonly ?string $totalAddresses = null,
+        /** @var list<AsnInfo>|null */
+        public readonly ?array $carriers = null,
+        /** @var list<AsnSummary>|null */
+        public readonly ?array $viaCarriers = null,
+        /** @var array<string, mixed> Full JSON object this model was decoded from. */
+        public readonly array $raw = [],
+        /** @var array<string, mixed> Keys this model does not recognise. */
+        public readonly array $extra = [],
     ) {}
 
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data): static
     {
-        return new self(
-            registry: (string) ($data['registry'] ?? ''),
-            registryStatus: (string) ($data['registryStatus'] ?? ''),
-            registeredCountry: (string) ($data['registeredCountry'] ?? ''),
-            registeredCountryName: (string) ($data['registeredCountryName'] ?? ''),
-            organisation: (string) ($data['organisation'] ?? ''),
-            bgpPrefix: (string) ($data['bgpPrefix'] ?? ''),
-            asn: (string) ($data['asn'] ?? ''),
-            isBogon: (bool) ($data['isBogon'] ?? false),
-            carriers: array_map(fn(array $c) => Carrier::fromArray($c), $data['carriers'] ?? []),
+        [$known, $extra] = self::split($data, [
+            'registry',
+            'registryStatus',
+            'registeredCountry',
+            'registeredCountryName',
+            'organisation',
+            'isReachableGlobally',
+            'isBogon',
+            'bgpPrefix',
+            'bgpPrefixNetworkAddress',
+            'bgpPrefixLastAddress',
+            'totalAddresses',
+            'carriers',
+            'viaCarriers',
+        ]);
+
+        return new static(
+            registry: self::asString($known['registry']),
+            registryStatus: self::asString($known['registryStatus']),
+            registeredCountry: self::asString($known['registeredCountry']),
+            registeredCountryName: self::asString($known['registeredCountryName']),
+            organisation: self::asString($known['organisation']),
+            isReachableGlobally: self::asBool($known['isReachableGlobally']),
+            isBogon: self::asBool($known['isBogon']),
+            bgpPrefix: self::asString($known['bgpPrefix']),
+            bgpPrefixNetworkAddress: self::asString($known['bgpPrefixNetworkAddress']),
+            bgpPrefixLastAddress: self::asString($known['bgpPrefixLastAddress']),
+            totalAddresses: self::asDecimal($known['totalAddresses']),
+            carriers: self::decodeList($known['carriers'], AsnInfo::fromArray(...)),
+            viaCarriers: self::decodeList($known['viaCarriers'], AsnSummary::fromArray(...)),
+            raw: $data,
+            extra: $extra,
         );
+    }
+
+    public function getRaw(): array
+    {
+        return $this->raw;
     }
 }

@@ -5,42 +5,49 @@ declare(strict_types=1);
 namespace BigDataCloud\Api;
 
 use BigDataCloud\HttpClient;
-use BigDataCloud\Models\{ReverseGeocodeResponse, ReverseGeocodeWithTimezoneResponse, TimezoneResponse};
+use BigDataCloud\Query;
+use BigDataCloud\Models\ReverseGeocodeResponse;
+use BigDataCloud\Models\ReverseGeocodeWithTimezoneResponse;
+use BigDataCloud\Models\TimeZone;
 
-/** Reverse Geocoding package — 3 endpoints. */
+/** Reverse geocoding package. Three public endpoints. */
 class ReverseGeocodingApi
 {
-    public function __construct(
-        private readonly HttpClient $http,
-        private readonly string $apiKey,
-    ) {}
+    public function __construct(private readonly HttpClient $http) {}
 
-    /** Converts GPS coordinates to city, locality, subdivision, and country. */
-    public function reverseGeocode(float $latitude, float $longitude, string $localityLanguage = 'en'): ReverseGeocodeResponse
-    {
-        return ReverseGeocodeResponse::fromArray($this->http->get('reverse-geocode', $this->auth([
-            'latitude' => $latitude, 'longitude' => $longitude, 'localityLanguage' => $localityLanguage,
-        ])));
+    /** City, locality, subdivision, and country for a coordinate pair. */
+    public function reverseGeocode(
+        float $latitude,
+        float $longitude,
+        ?string $localityLanguage = null,
+    ): ReverseGeocodeResponse {
+        return ReverseGeocodeResponse::fromArray($this->http->get('/data/reverse-geocode', (new Query())
+            ->coordinates($latitude, $longitude)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Converts GPS coordinates to locality and timezone in a single call. */
-    public function reverseGeocodeWithTimezone(float $latitude, float $longitude, string $localityLanguage = 'en'): ReverseGeocodeWithTimezoneResponse
-    {
-        return ReverseGeocodeWithTimezoneResponse::fromArray($this->http->get('reverse-geocode-with-timezone', $this->auth([
-            'latitude' => $latitude, 'longitude' => $longitude, 'localityLanguage' => $localityLanguage,
-        ])));
+    /** Locality and time zone for a coordinate pair. */
+    public function reverseGeocodeWithTimezone(
+        float $latitude,
+        float $longitude,
+        ?string $localityLanguage = null,
+    ): ReverseGeocodeWithTimezoneResponse {
+        return ReverseGeocodeWithTimezoneResponse::fromArray($this->http->get('/data/reverse-geocode-with-timezone', (new Query())
+            ->coordinates($latitude, $longitude)
+            ->optionalString('localityLanguage', $localityLanguage)
+            ->all()));
     }
 
-    /** Returns timezone information for GPS coordinates. */
-    public function getTimezoneByLocation(float $latitude, float $longitude): TimezoneResponse
-    {
-        return TimezoneResponse::fromArray($this->http->get('timezone-by-location', $this->auth([
-            'latitude' => $latitude, 'longitude' => $longitude,
-        ])));
-    }
-
-    private function auth(array $params): array
-    {
-        return array_merge($params, ['key' => $this->apiKey]);
+    /** Time zone for a coordinate pair. $utcReference is a Unix time used to resolve daylight saving. */
+    public function getTimezoneByLocation(
+        float $latitude,
+        float $longitude,
+        ?int $utcReference = null,
+    ): TimeZone {
+        return TimeZone::fromArray($this->http->get('/data/timezone-by-location', (new Query())
+            ->coordinates($latitude, $longitude)
+            ->optionalInt('utcReference', $utcReference)
+            ->all()));
     }
 }
