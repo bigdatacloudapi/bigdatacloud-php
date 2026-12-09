@@ -38,7 +38,7 @@ This project follows [Semantic Versioning](https://semver.org/). Packagist reads
 - `validatePhoneByIp()` takes an optional IP. Omit it only when the caller address is the one you mean. On a server, that is the server.
 - `getNetworkByIp()` takes an optional IP.
 - Configuration failures, including a missing `BIGDATACLOUD_API_KEY`, throw `BigDataCloudException` with kind `Configuration`. That class extends `RuntimeException`. An empty key used to throw `InvalidArgumentException`.
-- Minimum PHP version is 8.2. PHP 8.1 no longer receives security fixes.
+- Minimum PHP version is 8.3.
 - Full carrier records use `AsnInfo`. Short peer, via-carrier, and rank rows use `AsnSummary`. Locality levels use `LocalityArea`.
 
 ### Breaking
@@ -51,6 +51,7 @@ This project follows [Semantic Versioning](https://semver.org/). Packagist reads
 - The `HttpClient` constructor now takes `$apiKey` first.
 - The `BigDataCloudException` constructor now takes `ErrorKind` as its second parameter.
 - Removed `BigDataCloudClient::request()`. The package covers exactly the 26 public endpoints.
+- Minimum PHP version is 8.3. PHP 8.2 is no longer supported.
 
 ### Deprecated
 

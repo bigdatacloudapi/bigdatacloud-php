@@ -18,7 +18,7 @@ Create a free account at [bigdatacloud.com/signup](https://www.bigdatacloud.com/
 composer require bigdatacloudapi/bigdatacloud
 ```
 
-PHP 8.2 or newer, on a 64-bit build. A 32-bit build cannot hold every integer count exactly.
+PHP 8.3 or newer, on a 64-bit build. A 32-bit build cannot hold every integer count exactly.
 
 ## Migrating from `bigdatacloudapi/php-api-client`
 
