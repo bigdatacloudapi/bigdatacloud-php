@@ -59,7 +59,7 @@ jobs:
           BIGDATACLOUD_API_KEY: ${{ secrets.BIGDATACLOUD_API_KEY }}
         run: |
           if [ -z "${BIGDATACLOUD_API_KEY}" ]; then
-            echo "BIGDATACLOUD_API_KEY is not set; skipping live tests."
-            exit 0
+            echo "::error::BIGDATACLOUD_API_KEY is missing. Configure it as a repository or organization secret so live API tests can run on schedule, workflow_dispatch, and pushes to main."
+            exit 1
           fi
           vendor/bin/phpunit --group live
